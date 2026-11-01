@@ -21,54 +21,60 @@
 // the whole stack at once, so it can just return. Objects that use floating
 // point reference _fltused.
 
-void *
-memcpy (
-  void       *Dst,
-  const void *Src,
-  size_t      N
+// edk2's copy and fill loops, from MdePkg's BaseMemoryLib. They work eight
+// bytes at a time on aligned buffers, and the copy allows overlaps.
+VOID *EFIAPI
+InternalMemCopyMem (
+  OUT VOID      *Destination,
+  IN CONST VOID *Source,
+  IN UINTN       Length
+);
+
+VOID *EFIAPI
+InternalMemSetMem (
+  OUT VOID *Buffer,
+  IN UINTN  Length,
+  IN UINT8  Value
+);
+
+// InternalMemSetMem calls this.
+UINT64 EFIAPI
+LShiftU64 (
+  IN UINT64 Operand,
+  IN UINTN  Count
 )
 {
-  uint8_t       *D = Dst;
-  const uint8_t *S = Src;
-  while (N--) {
-    *D++ = *S++;
-  }
-  return Dst;
+  return Operand << Count;
+}
+
+void *
+memcpy (
+  void       *Destination,
+  const void *Source,
+  size_t      Length
+)
+{
+  return InternalMemCopyMem (Destination, Source, Length);
 }
 
 void *
 memmove (
-  void       *Dst,
-  const void *Src,
-  size_t      N
+  void       *Destination,
+  const void *Source,
+  size_t      Length
 )
 {
-  uint8_t       *D = Dst;
-  const uint8_t *S = Src;
-  if (D < S) {
-    while (N--) {
-      *D++ = *S++;
-    }
-  } else {
-    while (N--) {
-      D[N] = S[N];
-    }
-  }
-  return Dst;
+  return InternalMemCopyMem (Destination, Source, Length);
 }
 
 void *
 memset (
-  void  *Dst,
-  int    C,
-  size_t N
+  void  *Buffer,
+  int    Value,
+  size_t Length
 )
 {
-  uint8_t *D = Dst;
-  while (N--) {
-    *D++ = (uint8_t)C;
-  }
-  return Dst;
+  return InternalMemSetMem (Buffer, Length, (UINT8)Value);
 }
 
 int

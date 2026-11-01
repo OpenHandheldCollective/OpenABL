@@ -40,7 +40,7 @@ repository, but a built image contains them.
 | Component | Built into | Licence | Copyright |
 |---|---|---|---|
 | microui | the menu program | MIT | Copyright (c) 2024 rxi |
-| edk2 packages of Qualcomm's ABL (`KERNEL.PLATFORM.3.0.r23-02400-kernel.0`) | the ABL | BSD-2-Clause-Patent | Intel Corporation, ARM Ltd and others |
+| edk2 packages of Qualcomm's ABL (`KERNEL.PLATFORM.3.0.r23-02400-kernel.0`) | the ABL and the menu program | BSD-2-Clause-Patent | Intel Corporation, ARM Ltd and others |
 | QcomModulePkg | the ABL | BSD-3-Clause, BSD-3-Clause-Clear | The Linux Foundation; Qualcomm Innovation Center, Inc.; Google Inc. |
 | FdtLib (libfdt) | the ABL | GPL-2.0-or-later OR BSD-2-Clause | David Gibson, IBM Corporation and others |
 | LibUfdt (libufdt) | the ABL | Apache-2.0; `ufdt_overlay.c` BSD-2-Clause | The Android Open Source Project; Oleksandr Tymoshenko |
