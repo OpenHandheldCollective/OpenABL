@@ -60,6 +60,8 @@
  * nothing was written, EFI_NOT_READY while fastboot is busy. Polled, so not
  * logged. */
 #define OPENABL_MENU_ACTION_REFRESH_FLASHED       21
+/* EFI_NOT_READY if the battery is too low to flash. */
+#define OPENABL_MENU_ACTION_BATTERY_OK            22
 
 typedef struct {
   UINT8  OffmodeCharging; /* Qualcomm's charger screen flag */
