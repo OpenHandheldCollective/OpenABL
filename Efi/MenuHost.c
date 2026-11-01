@@ -61,6 +61,8 @@ MenuHostActionName (IN UINT32 Action)
     return "FLASH_STATUS";
   case OPENABL_MENU_ACTION_REFRESH_FLASHED:
     return "REFRESH_FLASHED";
+  case OPENABL_MENU_ACTION_BATTERY_OK:
+    return "BATTERY_OK";
   }
   return "?";
 }
