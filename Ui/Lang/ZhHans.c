@@ -140,6 +140,7 @@ CONST LANG_STRINGS gLangZhHans = {
   .ModelScanFailed     = "无法查找设备型号",
   .AblActionFailed     = "ABL 无法执行该操作",
   .PowerOffFailed      = "无法关机",
+  .FlashInProgress     = "正在刷写镜像",
   .RestartingRecovery  = "正在重启进入 Recovery 模式",
   .CfwRemoved = "已卸载 Linux。接下来将通过 Recovery 模式清除 Android 的数据。",
   .WipeInRecovery       = "已卸载 Linux。请在 Recovery 模式中选择恢复出厂设置，"

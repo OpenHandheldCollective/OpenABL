@@ -151,6 +151,7 @@ CONST LANG_STRINGS gLangEn = {
   .ModelScanFailed     = "Couldn't look for device models",
   .AblActionFailed     = "The ABL couldn't do that",
   .PowerOffFailed      = "Couldn't power off",
+  .FlashInProgress     = "Flash in progress",
   .RestartingRecovery  = "Restarting into recovery",
   .CfwRemoved         = "Linux is removed. Recovery wipes Android's data next.",
   .WipeInRecovery     = "Linux is removed. Choose Factory reset in recovery to "

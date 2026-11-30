@@ -891,6 +891,38 @@ NoModelButModels (IN OUT MENU_STATE *M)
 // Static, as the app state is large (log and device info lines).
 STATIC APP mApp;
 
+STATIC BOOLEAN
+FlashInProgress (IN CONST MENU_STATE *M)
+{
+  return gFastbootUp &&
+         MenuHostAction (&M->Host, OPENABL_MENU_ACTION_FLASH_STATUS) ==
+           EFI_NOT_READY;
+}
+
+// Drops boot, restart bootloader and power off while fastboot is busy.
+STATIC COMMAND
+CheckFlash (
+  IN CONST MENU_STATE *M,
+  IN COMMAND         Command
+)
+{
+  BOOLEAN Boot = Command.Kind == COMMAND_BOOT ||
+                 Command.Kind == COMMAND_BOOT_ENTRY;
+  BOOLEAN FlashSensitive =
+    Boot || Command.Kind == COMMAND_POWER_OFF ||
+    (Command.Kind == COMMAND_REBOOT && Command.Arg == REBOOT_LOADER);
+
+  if (!FlashSensitive || !FlashInProgress (M)) {
+    return Command;
+  }
+  if (Boot && mApp.Screen == SCREEN_BOOTING) {
+    mApp.Screen =
+      Command.Kind == COMMAND_BOOT_ENTRY ? SCREEN_ENTRIES : SCREEN_MENU;
+  }
+  AppNotify (&mApp, gStrings->FlashInProgress);
+  return (COMMAND){0};
+}
+
 // Runs a command. Returns TRUE to leave the menu, for Start Linux to boot
 // without a restart.
 STATIC BOOLEAN
@@ -1282,6 +1314,7 @@ RunMenu (
     UINT64       Now = ClockNowMs ();
     UINT64       Until;
     INPUT_EVENTS Events = {0};
+    COMMAND      Command;
     UINT16       Want;
 
     Keys.Reverse = mApp.Settings.ReverseVolume;
@@ -1289,15 +1322,17 @@ RunMenu (
     // Once an uninstall waits to restart into recovery, keys and timers do
     // nothing, so its settings can't be changed back before the wipe.
     for (UINTN Index = 0; Index < Events.Count && !M.RestartAt; Index++) {
-      Pend (&Pending, AppInput (&mApp, Events.Items[Index]));
+      Pend (&Pending, CheckFlash (&M, AppInput (&mApp, Events.Items[Index])));
     }
     VecFree (&Events);
     {
       COMMAND Tick = AppTick (&mApp, Now);
       if (!M.RestartAt) {
-        Pend (&Pending, Tick);
+        Pend (&Pending, CheckFlash (&M, Tick));
       }
     }
+    Command = Pending.Count ? CheckFlash (&M, NextPending (&Pending))
+                            : (COMMAND){0};
     // Picking a model can give a rotation.
     ClearPanelTurnForModel (&mApp);
     Want = AppDesiredRotation (&mApp);
@@ -1318,9 +1353,9 @@ RunMenu (
       gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
     }
     // Commands run after the frame is on screen.
-    if (Pending.Count) {
+    if (Command.Kind != COMMAND_NONE) {
       ViewSettle ();
-      if (RunCommand (&M, NextPending (&Pending))) {
+      if (RunCommand (&M, Command)) {
         ViewDone ();
         return (MENU_END){
           M.OpenMenu ? MENU_END_OPEN_MENU : MENU_END_START_HERE, EFI_ABORTED

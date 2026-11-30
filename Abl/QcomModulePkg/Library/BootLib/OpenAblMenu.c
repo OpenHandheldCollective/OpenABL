@@ -27,6 +27,7 @@
 #include <Library/UpdateCmdLine.h>
 #include <Library/UpdateDeviceTree.h>
 #include <Library/VerifiedBoot.h>
+#include <FastbootLib/FastbootCmds.h>
 #include <FastbootLib/FastbootMain.h>
 #include <Protocol/FirmwareVolume2.h>
 #include <Protocol/LoadedImage.h>
@@ -198,6 +199,8 @@ HostDoAction (IN OPENABL_MENU_HOST_PROTOCOL *This, IN UINT32 Action)
     return EFI_UNSUPPORTED;
   }
   switch (Action) {
+  case OPENABL_MENU_ACTION_FLASH_STATUS:
+    return mFastbootUp && FastbootFlashBusy () ? EFI_NOT_READY : EFI_SUCCESS;
   case OPENABL_MENU_ACTION_FASTBOOT_START:
     /* Delete enters fastboot like Volume Down. */
     if (mKey == SCAN_DELETE) {

@@ -156,6 +156,7 @@ CONST LANG_STRINGS gLangKo = {
   .ModelScanFailed           = "기기 모델을 검색하지 못했습니다",
   .AblActionFailed           = "ABL이 작업을 수행하지 못했습니다",
   .PowerOffFailed            = "전원을 끄지 못했습니다",
+  .FlashInProgress           = "이미지 기록 중",
   .RestartingRecovery        = "복구 모드로 재시작 중",
   .CfwRemoved =
     "Linux가 제거되었습니다. 다음으로 복구 모드에서 Android 데이터를 "

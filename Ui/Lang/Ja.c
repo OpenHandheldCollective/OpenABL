@@ -141,6 +141,7 @@ CONST LANG_STRINGS gLangJa = {
   .ModelScanFailed       = "デバイスモデルを検索できませんでした",
   .AblActionFailed       = "ABL がその操作を実行できませんでした",
   .PowerOffFailed        = "電源をオフにできませんでした",
+  .FlashInProgress       = "イメージを書き込み中",
   .RestartingRecovery    = "リカバリモードへ再起動中",
   .CfwRemoved            = "Linux を削除しました。リカバリで Android データを消去します。",
   .WipeInRecovery        = "Linux を削除しました。リカバリモードで初期化（Factory reset）を選択して "

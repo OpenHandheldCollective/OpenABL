@@ -155,6 +155,7 @@ typedef struct _LANG_STRINGS {
   CONST CHAR8 *ModelScanFailed;
   CONST CHAR8 *AblActionFailed;
   CONST CHAR8 *PowerOffFailed;
+  CONST CHAR8 *FlashInProgress;
   CONST CHAR8 *RestartingRecovery;
   CONST CHAR8 *CfwRemoved;
   CONST CHAR8 *WipeInRecovery;

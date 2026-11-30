@@ -53,6 +53,8 @@
  * work. Once per boot, so Android then needs a restart. Failure is not fatal.
  */
 #define OPENABL_MENU_ACTION_NATIVE_KEYMASTER      19
+/* EFI_NOT_READY during a fastboot download or write, EFI_SUCCESS when idle. */
+#define OPENABL_MENU_ACTION_FLASH_STATUS          20
 
 typedef struct {
   UINT8  OffmodeCharging; /* Qualcomm's charger screen flag */
