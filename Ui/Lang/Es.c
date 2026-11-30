@@ -148,6 +148,7 @@ CONST LANG_STRINGS gLangEs = {
   .ModelScanFailed     = "No fue posible buscar modelos de dispositivo",
   .AblActionFailed     = "El ABL no pudo hacer eso",
   .PowerOffFailed      = "No se pudo apagar",
+  .FlashInProgress     = "Escribiendo la imagen",
   .RestartingRecovery  = "Reiniciando en modo recuperación",
   .CfwRemoved         = "Linux se ha eliminado. Recuperación borrará ahora los "
                         "datos de Android.",

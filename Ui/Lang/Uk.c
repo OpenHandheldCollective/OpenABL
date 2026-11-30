@@ -149,6 +149,7 @@ CONST LANG_STRINGS gLangUk = {
   .ModelScanFailed     = "Не вдалося виконати пошук моделей пристроїв",
   .AblActionFailed     = "ABL не зміг виконати це",
   .PowerOffFailed      = "Вимкнення не вдалось",
+  .FlashInProgress     = "Триває запис образу",
   .RestartingRecovery  = "Перезавантаження в режим відновлення (recovery)",
   .CfwRemoved         = "Linux видалено. Далі режим відновлення зітре дані Android.",
   .WipeInRecovery     = "Linux видалено. Виберіть Factory reset в режимі відновлення (recovery), "

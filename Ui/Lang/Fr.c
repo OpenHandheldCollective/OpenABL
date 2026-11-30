@@ -162,6 +162,7 @@ CONST LANG_STRINGS gLangFr = {
   .ModelScanFailed     = "Impossible de rechercher les modèles d'appareil",
   .AblActionFailed     = "L'ABL n'a pas pu effectuer cette opération",
   .PowerOffFailed      = "Impossible d'éteindre l'appareil",
+  .FlashInProgress     = "Flashage en cours",
   .RestartingRecovery  = "Redémarrage en mode récupération",
   .CfwRemoved         = "Linux a été supprimé. Le mode récupération va "
                         "maintenant effacer les données Android.",
