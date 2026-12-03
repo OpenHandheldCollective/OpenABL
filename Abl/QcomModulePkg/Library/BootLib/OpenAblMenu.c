@@ -169,6 +169,10 @@ HostDoAction (IN OPENABL_MENU_HOST_PROTOCOL *This, IN UINT32 Action)
 {
   EFI_STATUS Status;
 
+  /* The menu polls this one, so it isn't logged. */
+  if (Action == OPENABL_MENU_ACTION_REFRESH_FLASHED) {
+    return mMainRun && mFastbootUp ? FastbootRefreshWritten () : EFI_NOT_FOUND;
+  }
   DEBUG ((EFI_D_ERROR, "OpenAblMenu: action %u\n", Action));
   switch (Action) {
   case OPENABL_MENU_ACTION_START:

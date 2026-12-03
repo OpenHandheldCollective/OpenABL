@@ -21,6 +21,7 @@
 #include "Efi/Display.h"
 #include "Efi/Input.h"
 #include "Efi/Models.h"
+#include "Efi/NestedDisk.h"
 #include "Efi/Qcom.h"
 #include "Efi/Quirks.h"
 #include "Efi/SysInfo.h"
@@ -113,6 +114,8 @@ typedef struct _MENU_STATE {
   BOOLEAN StartModels;
   // When to restart into recovery after an uninstall, in ms. 0 for never.
   UINT64 RestartAt;
+  // When to next ask fastboot whether it wrote a partition, in ms.
+  UINT64 RefreshAt;
   // Why the last Start Linux didn't boot (MENU_START_RESULT_*).
   UINT8 CameBack;
   // Boot entries before a boot: a pick boots in this boot, with no
@@ -912,6 +915,35 @@ NoModelButModels (IN OUT MENU_STATE *M)
   return Any;
 }
 
+// How often the menu asks fastboot whether it wrote a partition.
+#define REFRESH_FLASHED_MS 1000
+
+// Once fastboot has flashed or erased partitions and is idle, looks for
+// Linux and the boot entries again, so they show without a restart. The ABL
+// has reconnected the written partitions' filesystems by then.
+STATIC VOID
+RefreshFlashed (IN OUT MENU_STATE *M)
+{
+  CONST GPT_CFW_PART *Parts;
+  UINTN               Count;
+
+  if (MenuHostAction (&M->Host, OPENABL_MENU_ACTION_REFRESH_FLASHED) !=
+      EFI_SUCCESS) {
+    return;
+  }
+  MenuLog ("fastboot wrote to storage: looking for Linux again");
+  NestedDiskForget (gMenuEfiLog);
+  UninstallForget ();
+  M->Caps.CfwOnInternal =
+    UninstallCfwOnInternal (QuirksChipId (), gMenuEfiLog);
+  AppSetCaps (&mApp, &M->Caps);
+  Count = UninstallCfwParts (&Parts);
+  AppSetCfwParts (&mApp, Parts, Count);
+#ifdef OABL_STANDARD_BOOT
+  FillEntries (M, &mApp);
+#endif
+}
+
 // Drops boot, restart bootloader and power off while fastboot is busy, in
 // the frame they are picked. Act checks every restart again when it runs.
 STATIC COMMAND
@@ -1402,6 +1434,10 @@ RunMenu (
       // The key that started a slow command can still be reported.
       InputKeysAfterBusy (&Keys, ClockNowMs ());
       continue;
+    }
+    if (gFastbootUp && !M.RestartAt && ClockNowMs () >= M.RefreshAt) {
+      M.RefreshAt = ClockNowMs () + REFRESH_FLASHED_MS;
+      RefreshFlashed (&M);
     }
     // Give idle time to fastboot. The ABL serves one USB event per poll,
     // and a download needs polls back to back.

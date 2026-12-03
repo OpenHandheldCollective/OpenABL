@@ -81,6 +81,11 @@ UninstallCfwOnInternal (
   IN LOG_SINK Log
 );
 
+// Makes the next UninstallCfwOnInternal look again, after fastboot wrote to
+// internal storage.
+VOID
+UninstallForget (VOID);
+
 // At most this many of Linux's partitions are listed for the confirmation.
 #define UNINSTALL_MAX_PARTS 8
 

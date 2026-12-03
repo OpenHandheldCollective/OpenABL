@@ -59,6 +59,8 @@ MenuHostActionName (IN UINT32 Action)
     return "NATIVE_KEYMASTER";
   case OPENABL_MENU_ACTION_FLASH_STATUS:
     return "FLASH_STATUS";
+  case OPENABL_MENU_ACTION_REFRESH_FLASHED:
+    return "REFRESH_FLASHED";
   }
   return "?";
 }

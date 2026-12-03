@@ -36,4 +36,9 @@ NestedDiskFind (OUT NESTED_GPT *Out);
 VOID
 NestedDiskPublish (IN LOG_SINK Log);
 
+// Takes the published disk away, so the next NestedDiskPublish looks at
+// userdata again, after fastboot wrote to it. A disk still in use stays.
+VOID
+NestedDiskForget (IN LOG_SINK Log);
+
 #endif

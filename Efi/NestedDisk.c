@@ -226,6 +226,12 @@ HasGptChildren (IN CONST OABL_BUFFER *Parent)
   return Child;
 }
 
+// Set once userdata has been looked at; the published disk, if any.
+STATIC BOOLEAN      mDone;
+STATIC EFI_HANDLE   mHandle;
+STATIC NESTED_DISK *mDisk;
+STATIC OABL_BUFFER  mPath;
+
 VOID
 NestedDiskPublish (IN LOG_SINK Log)
 {
@@ -234,18 +240,17 @@ NestedDiskPublish (IN LOG_SINK Log)
     0x4e, 0x65, 0x73, 0x74, 0x65, 0x64, 0x44, 0x69,
     0x73, 0x6b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
   };
-  STATIC BOOLEAN Done;
-  NESTED_GPT     Nested;
-  NESTED_DISK   *D;
-  OABL_BUFFER    Parent = {0};
-  OABL_BUFFER    Path   = {0};
-  EFI_HANDLE     Handle = NULL;
-  EFI_STATUS     Status;
+  NESTED_GPT  Nested;
+  NESTED_DISK *D;
+  OABL_BUFFER Parent = {0};
+  OABL_BUFFER Path   = {0};
+  EFI_HANDLE  Handle = NULL;
+  EFI_STATUS  Status;
 
-  if (Done) {
+  if (mDone) {
     return;
   }
-  Done = TRUE;
+  mDone = TRUE;
   if (!NestedDiskFind (&Nested)) {
     return;
   }
@@ -290,10 +295,42 @@ NestedDiskPublish (IN LOG_SINK Log)
     &gEfiBlockIoProtocolGuid, &D->BlockIo, NULL
   );
   if (Status == EFI_SUCCESS) {
-    Status = gBS->ConnectController (Handle, NULL, NULL, TRUE);
+    mHandle = Handle;
+    mDisk   = D;
+    mPath   = Path;
+    Status  = gBS->ConnectController (Handle, NULL, NULL, TRUE);
   }
   LogPrint (
     Log, "nested: userdata as a disk of %llu %u-byte sectors: 0x%llx",
     (UINT64)(Nested.Header.AlternateLba + 1), Nested.SectorSize, (UINT64)Status
   );
+}
+
+VOID
+NestedDiskForget (IN LOG_SINK Log)
+{
+  EFI_STATUS Status;
+
+  if (!mHandle) {
+    mDone = FALSE;
+    return;
+  }
+  // The partitions and their filesystems first, then the disk.
+  gBS->DisconnectController (mHandle, NULL, NULL);
+  Status = gBS->UninstallMultipleProtocolInterfaces (
+    mHandle, &gEfiDevicePathProtocolGuid, mPath.Data,
+    &gEfiBlockIoProtocolGuid, &mDisk->BlockIo, NULL
+  );
+  LogPrint (Log, "nested: disk taken away: 0x%llx", (UINT64)Status);
+  if (Status != EFI_SUCCESS) {
+    // Still open: keep it, and don't publish a second one.
+    gBS->ConnectController (mHandle, NULL, NULL, TRUE);
+    return;
+  }
+  BounceFree (mDisk->Bounce);
+  FreePool (mDisk);
+  BufferFree (&mPath);
+  mHandle = NULL;
+  mDisk   = NULL;
+  mDone   = FALSE;
 }

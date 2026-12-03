@@ -274,6 +274,13 @@ UninstallCfwOnInternal (
   return Installed;
 }
 
+VOID
+UninstallForget (VOID)
+{
+  mFoundCfw  = 0;
+  mPartCount = 0;
+}
+
 UINTN
 UninstallCfwParts (OUT CONST GPT_CFW_PART **Parts)
 {

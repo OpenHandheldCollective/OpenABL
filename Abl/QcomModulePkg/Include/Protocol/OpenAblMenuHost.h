@@ -55,6 +55,11 @@
 #define OPENABL_MENU_ACTION_NATIVE_KEYMASTER      19
 /* EFI_NOT_READY during a fastboot download or write, EFI_SUCCESS when idle. */
 #define OPENABL_MENU_ACTION_FLASH_STATUS          20
+/* Once fastboot is idle, reconnects the filesystems on the partitions it
+ * flashed or erased since the last call: EFI_SUCCESS. EFI_NOT_FOUND when
+ * nothing was written, EFI_NOT_READY while fastboot is busy. Polled, so not
+ * logged. */
+#define OPENABL_MENU_ACTION_REFRESH_FLASHED       21
 
 typedef struct {
   UINT8  OffmodeCharging; /* Qualcomm's charger screen flag */
