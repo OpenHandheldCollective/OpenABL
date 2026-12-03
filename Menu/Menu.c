@@ -203,6 +203,20 @@ UsbLive (IN CONST MENU_STATE *M)
          ChipBoard (&Board);
 }
 
+// Static, as the app state is large (log and device info lines).
+STATIC APP mApp;
+
+STATIC BOOLEAN
+FlashInProgress (IN CONST MENU_STATE *M)
+{
+  return gFastbootUp &&
+         MenuHostAction (&M->Host, OPENABL_MENU_ACTION_FLASH_STATUS) ==
+           EFI_NOT_READY;
+}
+
+// Returns EFI_NOT_READY, and says so, for an action that restarts or powers
+// off while fastboot downloads or writes. Every restart goes through here,
+// so none of them can cut a flash short.
 STATIC EFI_STATUS
 Act (
   IN MENU_STATE *M,
@@ -211,6 +225,11 @@ Act (
 {
   EFI_STATUS Status;
 
+  if (MenuHostActionResets (Action) && FlashInProgress (M)) {
+    MenuLog ("%s: not while flashing", MenuHostActionName (Action));
+    AppOnFailed (&mApp, gStrings->FlashInProgress);
+    return EFI_NOT_READY;
+  }
   MenuLog ("action %s", MenuHostActionName (Action));
   Status = MenuHostAction (&M->Host, Action);
   MenuLog ("%s -> %s", MenuHostActionName (Action), MENU_STATUS (Status));
@@ -231,7 +250,12 @@ RestartToScan (IN MENU_STATE *M)
     return Status;
   }
   MenuLog ("set ShowModelMenu = 1");
-  return Act (M, OPENABL_MENU_ACTION_START);
+  Status = Act (M, OPENABL_MENU_ACTION_START);
+  if (Status == EFI_NOT_READY) {
+    // Fastboot is busy: no restart, so no model menu after the next one.
+    SettingsFlagSet (SETTINGS_FLAG_SHOW_MODEL_MENU, NULL, 0);
+  }
+  return Status;
 }
 
 // Brings USB host up or down for the menu, with fastboot's gadget paused
@@ -888,18 +912,8 @@ NoModelButModels (IN OUT MENU_STATE *M)
   return Any;
 }
 
-// Static, as the app state is large (log and device info lines).
-STATIC APP mApp;
-
-STATIC BOOLEAN
-FlashInProgress (IN CONST MENU_STATE *M)
-{
-  return gFastbootUp &&
-         MenuHostAction (&M->Host, OPENABL_MENU_ACTION_FLASH_STATUS) ==
-           EFI_NOT_READY;
-}
-
-// Drops boot, restart bootloader and power off while fastboot is busy.
+// Drops boot, restart bootloader and power off while fastboot is busy, in
+// the frame they are picked. Act checks every restart again when it runs.
 STATIC COMMAND
 CheckFlash (
   IN CONST MENU_STATE *M,
@@ -965,6 +979,13 @@ RunCommand (
     // The restart didn't happen: don't leave the pick for a later Start.
     SettingsFlagSet (SETTINGS_FLAG_BOOT_ENTRY_ONCE, NULL, 0);
 #endif
+    if (Status == EFI_NOT_READY) {
+      // A flash started after CheckFlash. Act said so.
+      if (Command.Kind == COMMAND_BOOT_ENTRY) {
+        mApp.Screen = SCREEN_ENTRIES;
+      }
+      break;
+    }
     Args[0] = MENU_STATUS (Status);
     LangFill (Why, sizeof (Why), gStrings->AblRestartFailed, Args, 1);
     AppOnBootResult (&mApp, FALSE, BOOT_ERROR_LOAD_FAILED, Why);
@@ -997,10 +1018,12 @@ RunCommand (
     } else if (Status == EFI_NOT_READY) {
       // Fastboot owns the USB controller, so scan after a restart.
       Status = RestartToScan (M);
-      AppOnFailed (
-        &mApp, Status == EFI_SUCCESS ? gStrings->RestartingToScan
-                                     : gStrings->RestartToScanFailed
-      );
+      if (Status != EFI_NOT_READY) {
+        AppOnFailed (
+          &mApp, Status == EFI_SUCCESS ? gStrings->RestartingToScan
+                                       : gStrings->RestartToScanFailed
+        );
+      }
     } else {
       AppOnFailed (&mApp, gStrings->ModelScanFailed);
     }
@@ -1008,7 +1031,8 @@ RunCommand (
     break;
   }
   case COMMAND_REBOOT: {
-    UINT32 Action;
+    UINT32     Action;
+    EFI_STATUS Status;
     switch ((REBOOT_TARGET)Command.Arg) {
     case REBOOT_LOADER:
       Action = OPENABL_MENU_ACTION_RESTART_BOOTLOADER;
@@ -1025,16 +1049,20 @@ RunCommand (
     default:
       Action = OPENABL_MENU_ACTION_START;
     }
-    if (Act (M, Action) != EFI_SUCCESS) {
+    Status = Act (M, Action);
+    if (Status != EFI_SUCCESS && Status != EFI_NOT_READY) {
       AppOnFailed (&mApp, gStrings->AblActionFailed);
     }
     break;
   }
-  case COMMAND_POWER_OFF:
-    if (Act (M, OPENABL_MENU_ACTION_POWER_OFF) != EFI_SUCCESS) {
+  case COMMAND_POWER_OFF: {
+    EFI_STATUS Status = Act (M, OPENABL_MENU_ACTION_POWER_OFF);
+
+    if (Status != EFI_SUCCESS && Status != EFI_NOT_READY) {
       AppOnFailed (&mApp, gStrings->PowerOffFailed);
     }
     break;
+  }
   case COMMAND_UNINSTALL_CFW: {
     SETTINGS     Want = M->Stored;
     UINT8        One  = 1;
@@ -1097,16 +1125,26 @@ RunCommand (
   case COMMAND_OPEN_MENU:
     M->OpenMenu = TRUE;
     return TRUE;
-  case COMMAND_RESET_SETTINGS:
+  case COMMAND_RESET_SETTINGS: {
+    EFI_STATUS Status;
+
+    // Before the reset, which Act's refusal of the restart would leave
+    // half done.
+    if (FlashInProgress (M)) {
+      AppOnFailed (&mApp, gStrings->FlashInProgress);
+      break;
+    }
     // Every setting back to its default, from the restart on.
     if (SettingsReset () != EFI_SUCCESS) {
       AppOnFailed (&mApp, gStrings->DeveloperOptionsResetFailed);
       break;
     }
-    if (Act (M, OPENABL_MENU_ACTION_RESTART_BOOTLOADER) != EFI_SUCCESS) {
+    Status = Act (M, OPENABL_MENU_ACTION_RESTART_BOOTLOADER);
+    if (Status != EFI_SUCCESS && Status != EFI_NOT_READY) {
       AppOnFailed (&mApp, gStrings->AblActionFailed);
     }
     break;
+  }
   case COMMAND_LOG: {
     OABL_BUFFER Raw   = {0};
     CHAR8     **Lines = AllocateZeroArray (LOG_LINES, sizeof (*Lines));

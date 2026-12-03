@@ -86,6 +86,11 @@ MenuHostState (
   OUT MENU_HOST_STATE *Out
 );
 
+// Returns TRUE for the OPENABL_MENU_ACTION_* codes that restart or power off
+// the device.
+BOOLEAN
+MenuHostActionResets (IN UINT32 Action);
+
 // Calls DoAction with an OPENABL_MENU_ACTION_* code.
 EFI_STATUS
 MenuHostAction (

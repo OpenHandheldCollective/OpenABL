@@ -57,6 +57,8 @@ MenuHostActionName (IN UINT32 Action)
     return "CHARGER_SCREEN_OFF";
   case OPENABL_MENU_ACTION_NATIVE_KEYMASTER:
     return "NATIVE_KEYMASTER";
+  case OPENABL_MENU_ACTION_FLASH_STATUS:
+    return "FLASH_STATUS";
   }
   return "?";
 }
@@ -127,9 +129,8 @@ MenuHostState (
   return EFI_SUCCESS;
 }
 
-// Actions that restart or power off the device.
-STATIC BOOLEAN
-Resets (IN UINT32 Action)
+BOOLEAN
+MenuHostActionResets (IN UINT32 Action)
 {
   switch (Action) {
   case OPENABL_MENU_ACTION_START:
@@ -150,7 +151,7 @@ MenuHostAction (
 )
 {
   // Undo any USB host bring-up before the device resets.
-  if (Resets (Action)) {
+  if (MenuHostActionResets (Action)) {
     UsbHostBeforeReset ();
   }
   return Host->Protocol->DoAction (Host->Protocol, Action);
