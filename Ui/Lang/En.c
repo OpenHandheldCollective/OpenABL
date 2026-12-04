@@ -175,4 +175,20 @@ CONST LANG_STRINGS gLangEn = {
   .EntryUki         = "Unified kernel image",
   .InternalStorage  = "Internal storage",
   .RemovableStorage = "Removable storage",
+
+  // USB storage
+  .UsbStorage           = "USB storage",
+  .UsbStorageTitle      = "Sharing over USB",
+  .UsbStorageWaiting    = "Connect a USB cable to a computer.",
+  .UsbStorageConnected  = "Connected. Eject it on the computer before you "
+                          "stop.",
+  .UsbStorageEjected    = "Ejected. It's safe to stop.",
+  .UsbStorageHint       = "Windows can't read Linux or Android file systems. "
+                          "Don't format the drive if it asks.",
+  .UsbStorageStop       = "Press any key to stop",
+  .UsbStorageNotEjected = "The computer hasn't ejected it. Press again to stop "
+                          "anyway.",
+  .UsbStorageStopped    = "USB storage stopped",
+  .UsbStorageFailed     = "USB storage couldn't start",
+  .UsbStorageChoose     = "Pick the drive the computer sees.",
 };

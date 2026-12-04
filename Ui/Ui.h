@@ -57,9 +57,19 @@ typedef enum {
   COMMAND_UNINSTALL_CFW,
   COMMAND_DEVICE_INFO,
   COMMAND_LOG,
-  COMMAND_OPEN_MENU,      // leave Boot entries before a boot for the menu
-  COMMAND_RESET_SETTINGS, // deletes every setting, then restarts
+  COMMAND_OPEN_MENU,         // leave Boot entries before a boot for the menu
+  COMMAND_RESET_SETTINGS,    // deletes every setting, then restarts
+  COMMAND_USB_STORAGE_START, // shares Arg, a USB_TARGET, over USB
+  COMMAND_USB_STORAGE_STOP,  // takes it back, and fastboot returns
 } COMMAND_KIND;
+
+// What USB storage shares. LUN n of internal storage, whole, is
+// USB_TARGET_LUN0 + n, offered with the developer options on.
+typedef enum {
+  USB_TARGET_USERDATA, // userdata on internal storage
+  USB_TARGET_SD_CARD,  // the whole SD card
+  USB_TARGET_LUN0,
+} USB_TARGET;
 
 // Work for the platform. Run it after the next frame, so the screen
 // already shows what's happening.
@@ -141,6 +151,7 @@ typedef enum {
   ITEM_UNINSTALL,
   ITEM_DEVICE_INFO,
   ITEM_LOG,
+  ITEM_USB_STORAGE,
   ITEM_DEVELOPER_OPTIONS, // opens the developer options
   ITEM_USB_LIVE,
   ITEM_QUIESCE,
@@ -184,6 +195,8 @@ typedef enum {
   SCREEN_LINES,        // the device info, or the log
   SCREEN_UNINSTALLING, // while Linux is removed; takes no input
   SCREEN_RESTARTING,   // into recovery after an uninstall; takes no input
+  SCREEN_USB_STORAGE,  // while a drive is shared over USB
+  SCREEN_USB_TARGETS,  // which drive to share, when there are two
 } SCREEN;
 
 // An uninstall asks twice: the partitions it erases, then once more.
@@ -231,6 +244,16 @@ typedef struct _ENTRY_VIEW {
 
 // Size for AppEntryDetail's text.
 #define ENTRY_DETAIL_SIZE 192
+
+// The drive shared over USB, as the platform reports it.
+typedef struct _USB_STORAGE_VIEW {
+  BOOLEAN Connected; // a computer has it
+  BOOLEAN Ejected;   // the computer ejected it
+  UINT64  Bytes;     // the drive's size
+} USB_STORAGE_VIEW;
+
+// Most drives USB storage can offer.
+#define MAX_USB_TARGETS (2 + SETTINGS_MAX_LUNS)
 
 typedef struct _TEXT_LINE {
   CONST CHAR8 *Label; // "" for a bare line (the log)
@@ -282,6 +305,15 @@ typedef struct _APP {
   LIST_STATE   InfoList;
 
   LIST_STATE DeveloperOptionsList;
+
+  USB_STORAGE_VIEW UsbStorage;
+  USB_TARGET       UsbTarget; // the drive shared
+  // Rows: each drive AppUsbTargets gives, then "Back".
+  LIST_STATE       UsbTargetList;
+  // A key was pressed once while a computer still had the drive, and the
+  // toast asked for another to stop anyway.
+  BOOLEAN UsbStorageArmed;
+
   // Presses on the bootloader version since Device info opened.
   UINT8 UnlockPresses;
   INT32 Booting; // the entry picked from the list, or -1
@@ -447,6 +479,25 @@ AppOnUninstallFailed (
   IN CONST CHAR8 *Why
 );
 
+// Writes a drive's name: "userdata", the SD card's, or "LUN n".
+VOID
+AppUsbTargetName (
+  IN USB_TARGET Target,
+  OUT CHAR8    *Out,
+  IN UINTN      Cap
+);
+
+// Updates the USB storage screen with what the platform reports.
+VOID
+AppSetUsbStorage (
+  IN OUT APP                *A,
+  IN CONST USB_STORAGE_VIEW *View
+);
+
+// After USB storage stopped: back to the menu, with a toast.
+VOID
+AppOnUsbStorageStopped (IN OUT APP *A);
+
 // Shows why a command failed, returning to the menu from a screen that was
 // waiting for it.
 VOID
@@ -513,6 +564,15 @@ AppBootDetail (
   IN CONST APP *A,
   OUT CHAR8    *Out,
   IN UINTN      Cap
+);
+
+// Fills Targets (MAX_USB_TARGETS long) with the drives USB storage can
+// share, userdata first, then the SD card, then with the developer options
+// on each LUN, and returns the count.
+UINTN
+AppUsbTargets (
+  IN CONST APP   *A,
+  OUT USB_TARGET *Targets
 );
 
 // Returns TRUE during the countdown, with the seconds left rounded up.

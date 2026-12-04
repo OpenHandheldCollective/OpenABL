@@ -176,6 +176,17 @@ typedef struct _LANG_STRINGS {
   CONST CHAR8 *EntryUki;
   CONST CHAR8 *InternalStorage;
   CONST CHAR8 *RemovableStorage;
+  CONST CHAR8 *UsbStorage;
+  CONST CHAR8 *UsbStorageTitle;
+  CONST CHAR8 *UsbStorageWaiting;
+  CONST CHAR8 *UsbStorageConnected;
+  CONST CHAR8 *UsbStorageEjected;
+  CONST CHAR8 *UsbStorageHint;
+  CONST CHAR8 *UsbStorageStop;
+  CONST CHAR8 *UsbStorageNotEjected;
+  CONST CHAR8 *UsbStorageStopped;
+  CONST CHAR8 *UsbStorageFailed;
+  CONST CHAR8 *UsbStorageChoose; // above the drives to share
 } LANG_STRINGS;
 
 #define LANG_TABLE_DECL(Id, Symbol) extern CONST LANG_STRINGS gLang##Symbol;

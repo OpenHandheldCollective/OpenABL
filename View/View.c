@@ -1569,6 +1569,73 @@ LanguagesDraw (IN OUT APP *A)
   ListChevrons (&List);
 }
 
+STATIC VOID
+SizeText (
+  IN UINT64  Bytes,
+  OUT CHAR8 *Out,
+  IN UINTN   OutSize
+);
+
+// The drives USB storage can share, then Back.
+STATIC VOID
+UsbTargetsDraw (IN OUT APP *A)
+{
+  USB_TARGET Targets[MAX_USB_TARGETS];
+  RECT       Title;
+  RECT       Rest;
+  LIST       List;
+  UINTN      Count = AppUsbTargets (A, Targets) + 1;
+  UINTN      Focus =
+    A->UsbTargetList.Focus < Count ? A->UsbTargetList.Focus : Count - 1;
+
+  TakeTop (mView.Body, ToPxInt (46), &Title, &Rest);
+  TextIn (
+    Rect (Title.X, Title.Y, Title.W, ToPxInt (26)), gStrings->UsbStorage, 18,
+    FONT_WEIGHT_MEDIUM, THEME_TEXT, ALIGN_LEFT
+  );
+  TextIn (
+    Rect (Title.X, Title.Y + ToPxInt (26), Title.W, ToPxInt (18)),
+    gStrings->UsbStorageChoose, 12.5f, FONT_WEIGHT_REGULAR, THEME_TEXT2,
+    ALIGN_LEFT
+  );
+  INT32 Gap  = ToPxInt (6);
+  RECT  Area = Rect (Rest.X, Rest.Y + Gap, Rest.W, Rest.H - Gap);
+  ListInit (&List, Area, ToPxInt (14), Count, EvenRows (Count), NULL);
+  ListPlace (&List, Focus, &A->UsbTargetList.Scroll);
+  for (UINTN Index = List.First; Index < List.End; Index++) {
+    RECT Row = ListRow (&List, Index);
+    if (Index + 1 == Count) {
+      RowItem (
+        Row, ICON_ARROW_LEFT, gStrings->Back, NULL, TONE_NORMAL, TRAILING_NONE,
+        Index == Focus
+      );
+    } else if (Targets[Index] == USB_TARGET_SD_CARD) {
+      RowItem (
+        Row, ICON_SD_CARD, gStrings->SdCard,
+        A->Info.SdCard[0] ? A->Info.SdCard : NULL, TONE_NORMAL,
+        TRAILING_NONE, Index == Focus
+      );
+    } else if (Targets[Index] >= USB_TARGET_LUN0) {
+      UINTN Lun = Targets[Index] - USB_TARGET_LUN0;
+      CHAR8 Name[16];
+      CHAR8 Size[24];
+
+      AppUsbTargetName (Targets[Index], Name, sizeof (Name));
+      SizeText (A->Caps.UsbStorageLunBytes[Lun], Size, sizeof (Size));
+      RowItem (
+        Row, ICON_STACK, Name, Size, TONE_NORMAL, TRAILING_NONE,
+        Index == Focus
+      );
+    } else {
+      RowItem (
+        Row, ICON_DATABASE, gStrings->InternalStorage, "userdata",
+        TONE_NORMAL, TRAILING_NONE, Index == Focus
+      );
+    }
+  }
+  ListChevrons (&List);
+}
+
 // Device info and the log
 
 // Row heights, worked out again only when the lines or the layout change.
@@ -1785,6 +1852,34 @@ BootingDraw (IN CONST APP *A)
   mu_pop_clip_rect (mView.Ctx);
 }
 
+// The key to go on, in a pill centred on Cx from Y down.
+STATIC VOID
+ActionPill (
+  IN CONST APP   *A,
+  IN float        Cx,
+  IN float        Y,
+  IN CONST CHAR8 *Action
+)
+{
+  float ActionW = Measure (Action, 13.5f, FONT_WEIGHT_REGULAR) + 1;
+  float PillW   = ActionW + ToPx (14 + 8 + 28);
+  if (PillW > (float)mView.Body.W) {
+    PillW = (float)mView.Body.W;
+  }
+  RECT Pill = Rectf (Cx - PillW / 2, Y, PillW, ToPx (32));
+  RoundRect (Pill, 16, THEME_CARD);
+  Icon (
+    A->Scheme == SCHEME_HANDHELD ? ICON_POWER : ICON_ENTER,
+    (float)Pill.X + ToPx (14 + 7), CenterY (Pill), ToPx (14), THEME_ACCENT
+  );
+  TextIn (
+    Rectf (
+      (float)Pill.X + ToPx (14 + 14 + 8), (float)Pill.Y, ActionW, (float)Pill.H
+    ),
+    Action, 13.5f, FONT_WEIGHT_REGULAR, THEME_TEXT, ALIGN_LEFT
+  );
+}
+
 // The error screen: what went wrong, a hint and the key to go on.
 STATIC VOID
 ErrorDraw (IN CONST APP *A)
@@ -1859,23 +1954,7 @@ ErrorDraw (IN CONST APP *A)
     );
   }
   Y += (float)HintLines * ToPx (13.5f * 1.45f) + ToPx (22);
-  float ActionW = Measure (Action, 13.5f, FONT_WEIGHT_REGULAR) + 1;
-  float PillW   = ActionW + ToPx (14 + 8 + 28);
-  if (PillW > (float)mView.Body.W) {
-    PillW = (float)mView.Body.W;
-  }
-  RECT Pill = Rectf (Cx - PillW / 2, Y, PillW, ToPx (32));
-  RoundRect (Pill, 16, THEME_CARD);
-  Icon (
-    A->Scheme == SCHEME_HANDHELD ? ICON_POWER : ICON_ENTER,
-    (float)Pill.X + ToPx (14 + 7), CenterY (Pill), ToPx (14), THEME_ACCENT
-  );
-  TextIn (
-    Rectf (
-      (float)Pill.X + ToPx (14 + 14 + 8), (float)Pill.Y, ActionW, (float)Pill.H
-    ),
-    Action, 13.5f, FONT_WEIGHT_REGULAR, THEME_TEXT, ALIGN_LEFT
-  );
+  ActionPill (A, Cx, Y, Action);
 }
 
 // Confirmation and toast, drawn over everything
@@ -2008,7 +2087,7 @@ HasFooter (IN CONST APP *A)
 {
   return A->Screen == SCREEN_MENU || A->Screen == SCREEN_DEVELOPER_OPTIONS ||
          A->Screen == SCREEN_MODELS || A->Screen == SCREEN_ENTRIES ||
-         A->Screen == SCREEN_LANGUAGES ||
+         A->Screen == SCREEN_LANGUAGES || A->Screen == SCREEN_USB_TARGETS ||
          A->Screen == SCREEN_CONFIRM || A->Screen == SCREEN_LINES;
 }
 
@@ -2071,6 +2150,74 @@ ToastDraw (IN CONST APP *A)
     (float)Area.Y + ((float)Area.H - (float)Lines * LineH) / 2, TextW,
     A->Toast, 13.5f, FONT_WEIGHT_REGULAR, LineH, 2, THEME_TEXT, ALIGN_CENTER
   );
+}
+
+// While a drive is shared over USB: what it is, whether a computer has
+// it, a warning for Windows, and the key that stops it.
+STATIC VOID
+UsbStorageDraw (IN CONST APP *A)
+{
+  CONST USB_STORAGE_VIEW *U = &A->UsbStorage;
+  CONST CHAR8            *Status;
+  CHAR8                   Size[24];
+  CHAR8                   Detail[64];
+  float                   MaxW =
+    ToPx (300) < (float)mView.Body.W ? ToPx (300) : (float)mView.Body.W;
+  float Cx = CenterX (mView.Body);
+  float Y;
+  INT32 StatusLines;
+  INT32 HintLines;
+  float Total;
+
+  AppUsbTargetName (A->UsbTarget, Detail, sizeof (Detail));
+  if (U->Ejected) {
+    Status = gStrings->UsbStorageEjected;
+  } else if (U->Connected) {
+    Status = gStrings->UsbStorageConnected;
+  } else {
+    Status = gStrings->UsbStorageWaiting;
+  }
+  if (U->Bytes) {
+    SizeText (U->Bytes, Size, sizeof (Size));
+    AsciiStrAppend (Detail, sizeof (Detail), " \xc2\xb7 ");
+    AsciiStrAppend (Detail, sizeof (Detail), Size);
+  }
+  StatusLines = WrapCount (Status, 14.5f, FONT_WEIGHT_REGULAR, MaxW);
+  HintLines =
+    WrapCount (gStrings->UsbStorageHint, 12.5f, FONT_WEIGHT_REGULAR, MaxW);
+  Total = ToPx (56 + 14) + ToPx (18 * 1.45f) + ToPx (12.5f * 1.45f) +
+          ToPx (12) + (float)StatusLines * ToPx (14.5f * 1.45f) + ToPx (8) +
+          (float)HintLines * ToPx (12.5f * 1.45f) + ToPx (22 + 32);
+  Y     = CenterY (mView.Body) - Total / 2;
+
+  Disc (
+    Cx, Y + ToPx (28), ToPx (28),
+    (U->Connected || U->Ejected) ? THEME_ACCENT_BG : THEME_CARD
+  );
+  Icon (ICON_USB, Cx, Y + ToPx (28), ToPx (28), THEME_ACCENT);
+  Y += ToPx (56 + 14);
+  TextIn (
+    Rectf (Cx - MaxW / 2, Y, MaxW, ToPx (18 * 1.45f)),
+    gStrings->UsbStorageTitle, 18, FONT_WEIGHT_MEDIUM, THEME_TEXT, ALIGN_CENTER
+  );
+  Y += ToPx (18 * 1.45f);
+  TextIn (
+    Rectf (Cx - MaxW / 2, Y, MaxW, ToPx (12.5f * 1.45f)), Detail, 12.5f,
+    FONT_WEIGHT_REGULAR, THEME_TEXT3, ALIGN_CENTER
+  );
+  Y += ToPx (12.5f * 1.45f) + ToPx (12);
+  Wrapped (
+    Cx - MaxW / 2, Y, MaxW, Status, 14.5f, FONT_WEIGHT_REGULAR,
+    ToPx (14.5f * 1.45f), 8, U->Ejected ? THEME_ACCENT : THEME_TEXT2,
+    ALIGN_CENTER
+  );
+  Y += (float)StatusLines * ToPx (14.5f * 1.45f) + ToPx (8);
+  Wrapped (
+    Cx - MaxW / 2, Y, MaxW, gStrings->UsbStorageHint, 12.5f,
+    FONT_WEIGHT_REGULAR, ToPx (12.5f * 1.45f), 8, THEME_TEXT3, ALIGN_CENTER
+  );
+  Y += (float)HintLines * ToPx (12.5f * 1.45f) + ToPx (22);
+  ActionPill (A, Cx, Y, gStrings->UsbStorageStop);
 }
 
 // Frames
@@ -2187,6 +2334,12 @@ Build (IN OUT APP *A)
       break;
     case SCREEN_RESTARTING:
       RestartingDraw (A);
+      break;
+    case SCREEN_USB_STORAGE:
+      UsbStorageDraw (A);
+      break;
+    case SCREEN_USB_TARGETS:
+      UsbTargetsDraw (A);
       break;
     case SCREEN_ERROR:
       ErrorDraw (A);

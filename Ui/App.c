@@ -8,6 +8,7 @@
 */
 
 #include "Base/Memory.h"
+#include "Base/Print.h"
 #include "Base/Text.h"
 #include "Core/Settings.h"
 #include "Ui/DeveloperOptions.h"
@@ -401,13 +402,43 @@ AppOnUninstallFailed (
 }
 
 VOID
+AppSetUsbStorage (
+  IN OUT APP                *A,
+  IN CONST USB_STORAGE_VIEW *View
+)
+{
+  USB_STORAGE_VIEW *Have = &A->UsbStorage;
+
+  if (Have->Connected == View->Connected && Have->Ejected == View->Ejected &&
+      Have->Bytes == View->Bytes) {
+    return;
+  }
+  // What a second key would stop has changed, so ask again.
+  if (Have->Connected != View->Connected || Have->Ejected != View->Ejected) {
+    A->UsbStorageArmed = FALSE;
+  }
+  *Have    = *View;
+  A->Dirty = TRUE;
+}
+
+VOID
+AppOnUsbStorageStopped (IN OUT APP *A)
+{
+  A->Screen          = SCREEN_MENU;
+  A->FocusItem       = ITEM_USB_STORAGE;
+  A->UsbStorageArmed = FALSE;
+  ShowToast (A, gStrings->UsbStorageStopped);
+}
+
+VOID
 AppOnFailed (
   IN OUT APP     *A,
   IN CONST CHAR8 *Message
 )
 {
   if (A->Screen == SCREEN_BOOTING || A->Screen == SCREEN_SCANNING ||
-      A->Screen == SCREEN_CONFIRM || A->Screen == SCREEN_UNINSTALLING) {
+      A->Screen == SCREEN_CONFIRM || A->Screen == SCREEN_UNINSTALLING ||
+      A->Screen == SCREEN_USB_STORAGE) {
     A->Screen = SCREEN_MENU;
   }
   ShowToast (A, Message);
@@ -423,6 +454,59 @@ AppNotify (
 }
 
 // What the view shows
+
+UINTN
+AppUsbTargets (
+  IN CONST APP   *A,
+  OUT USB_TARGET *Targets
+)
+{
+  UINTN Count = 0;
+
+  if (A->Caps.UsbStorage) {
+    Targets[Count++] = USB_TARGET_USERDATA;
+  }
+  if (A->Caps.UsbStorageSdCard) {
+    Targets[Count++] = USB_TARGET_SD_CARD;
+  }
+  if (A->Settings.DeveloperOptions) {
+    for (UINTN Lun = 0;
+         Lun < A->Caps.UsbStorageLuns && Lun < SETTINGS_MAX_LUNS; Lun++) {
+      Targets[Count++] = (USB_TARGET)(USB_TARGET_LUN0 + Lun);
+    }
+  }
+  return Count;
+}
+
+VOID
+AppUsbTargetName (
+  IN USB_TARGET Target,
+  OUT CHAR8    *Out,
+  IN UINTN      Cap
+)
+{
+  if (Target >= USB_TARGET_LUN0) {
+    SPrint (Out, Cap, "LUN %u", (UINT32)(Target - USB_TARGET_LUN0));
+    return;
+  }
+  AsciiStrCopy (
+    Out, Cap, Target == USB_TARGET_SD_CARD ? gStrings->SdCard : "userdata"
+  );
+}
+
+// Opens the USB storage screen and asks the platform to share Target.
+STATIC COMMAND
+StartUsbStorage (
+  IN OUT APP   *A,
+  IN USB_TARGET Target
+)
+{
+  A->Screen          = SCREEN_USB_STORAGE;
+  A->UsbTarget       = Target;
+  A->UsbStorage      = (USB_STORAGE_VIEW){0};
+  A->UsbStorageArmed = FALSE;
+  return Command (COMMAND_USB_STORAGE_START, (INT32)Target);
+}
 
 CONST CHAR8 *
 AppBootTitle (IN CONST APP *A)
@@ -551,6 +635,10 @@ AppRows (
     ADD_ITEM (ITEM_DEVELOPER_OPTIONS);
   }
   ADD_HEADER (gStrings->SectionSystem);
+  if (Caps->UsbStorage || Caps->UsbStorageSdCard ||
+      (Settings->DeveloperOptions && Caps->UsbStorageLuns)) {
+    ADD_ITEM (ITEM_USB_STORAGE);
+  }
   if (Caps->Log) {
     ADD_ITEM (ITEM_LOG);
   }
@@ -771,6 +859,19 @@ AppItemView (
     View->Label    = gStrings->Log;
     View->Trailing = TRAILING_NAVIGATE;
     break;
+  case ITEM_USB_STORAGE: {
+    USB_TARGET Targets[MAX_USB_TARGETS];
+    UINTN      Count = AppUsbTargets (A, Targets);
+
+    View->Icon  = ICON_USB;
+    View->Label = gStrings->UsbStorage;
+    // With one drive, its name; with more, a list opens.
+    if (Count == 1) {
+      AppUsbTargetName (Targets[0], Value, Cap);
+    }
+    View->Trailing = TRAILING_NAVIGATE;
+    break;
+  }
   case ITEM_DEVELOPER_OPTIONS:
   case ITEM_USB_LIVE:
   case ITEM_QUIESCE:
@@ -863,6 +964,17 @@ Activate (
     return Command (COMMAND_DEVICE_INFO, 0);
   case ITEM_LOG:
     return Command (COMMAND_LOG, 0);
+  case ITEM_USB_STORAGE: {
+    USB_TARGET Targets[MAX_USB_TARGETS];
+    UINTN      Count = AppUsbTargets (A, Targets);
+
+    if (Count == 1) {
+      return StartUsbStorage (A, Targets[0]);
+    }
+    A->Screen        = SCREEN_USB_TARGETS;
+    A->UsbTargetList = (LIST_STATE){0};
+    return None ();
+  }
   case ITEM_DEVELOPER_OPTIONS:
   case ITEM_USB_LIVE:
   case ITEM_QUIESCE:
@@ -1139,6 +1251,51 @@ ConfirmInput (
   return None ();
 }
 
+// Picks the drive to share; Back returns to the menu.
+STATIC COMMAND
+UsbTargetsInput (
+  IN OUT APP *A,
+  IN INPUT    Input
+)
+{
+  USB_TARGET Targets[MAX_USB_TARGETS];
+  // Rows: each drive, then "Back".
+  UINTN Count = AppUsbTargets (A, Targets) + 1;
+  UINTN Focus = A->UsbTargetList.Focus < Count ? A->UsbTargetList.Focus : 0;
+
+  switch (Input) {
+  case INPUT_UP:
+    A->UsbTargetList.Focus = (Focus + Count - 1) % Count;
+    break;
+  case INPUT_DOWN:
+    A->UsbTargetList.Focus = (Focus + 1) % Count;
+    break;
+  case INPUT_SELECT:
+  case INPUT_BACK:
+    if (Input == INPUT_SELECT && Focus + 1 < Count) {
+      return StartUsbStorage (A, Targets[Focus]);
+    }
+    A->Screen    = SCREEN_MENU;
+    A->FocusItem = ITEM_USB_STORAGE;
+    break;
+  }
+  return None ();
+}
+
+// Any key stops USB storage. While a computer has the drive and hasn't
+// ejected it, the first key only warns, and a second one stops.
+STATIC COMMAND
+UsbStorageInput (IN OUT APP *A)
+{
+  if (A->UsbStorage.Connected && !A->UsbStorage.Ejected &&
+      !A->UsbStorageArmed) {
+    A->UsbStorageArmed = TRUE;
+    ShowToast (A, gStrings->UsbStorageNotEjected);
+    return None ();
+  }
+  return Command (COMMAND_USB_STORAGE_STOP, 0);
+}
+
 COMMAND
 AppInput (
   IN OUT APP *A,
@@ -1172,6 +1329,10 @@ AppInput (
     return None ();
   case SCREEN_LINES:
     return InfoInput (A, Input);
+  case SCREEN_USB_STORAGE:
+    return UsbStorageInput (A);
+  case SCREEN_USB_TARGETS:
+    return UsbTargetsInput (A, Input);
   case SCREEN_SCANNING:
   case SCREEN_BOOTING:
   case SCREEN_UNINSTALLING:

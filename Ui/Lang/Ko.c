@@ -186,4 +186,19 @@ CONST LANG_STRINGS gLangKo = {
   .EntryUki                  = "통합 커널 이미지",
   .InternalStorage           = "내부 저장소",
   .RemovableStorage          = "이동식 저장소",
+
+  // USB storage
+  .UsbStorage           = "USB 저장소",
+  .UsbStorageTitle      = "USB로 공유 중",
+  .UsbStorageWaiting    = "USB 케이블로 컴퓨터에 연결하세요.",
+  .UsbStorageConnected  = "연결됨. 중지하기 전에 컴퓨터에서 꺼내기를 하세요.",
+  .UsbStorageEjected    = "꺼냈습니다. 안전하게 중지할 수 있습니다.",
+  .UsbStorageHint       = "Windows는 Linux나 Android 파일 시스템을 읽을 수 없습니다. "
+                          "포맷하라는 창이 떠도 포맷하지 마세요.",
+  .UsbStorageStop       = "아무 키나 누르면 중지합니다",
+  .UsbStorageNotEjected = "컴퓨터에서 아직 꺼내지 않았습니다. "
+                          "그래도 중지하려면 한 번 더 누르세요.",
+  .UsbStorageStopped    = "USB 저장소를 중지했습니다",
+  .UsbStorageFailed     = "USB 저장소를 시작하지 못했습니다",
+  .UsbStorageChoose     = "컴퓨터에 보일 드라이브를 선택하세요.",
 };

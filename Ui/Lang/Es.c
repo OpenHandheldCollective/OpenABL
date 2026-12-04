@@ -174,4 +174,21 @@ CONST LANG_STRINGS gLangEs = {
   .EntryUki         = "Imagen de kernel unificada",
   .InternalStorage  = "Almacenamiento interno",
   .RemovableStorage = "Almacenamiento extraíble",
+
+  // USB storage
+  .UsbStorage           = "Almacenamiento USB",
+  .UsbStorageTitle      = "Compartiendo por USB",
+  .UsbStorageWaiting    = "Conecta un cable USB a un ordenador.",
+  .UsbStorageConnected  = "Conectado. Expúlsalo en el ordenador antes de "
+                          "detenerlo.",
+  .UsbStorageEjected    = "Expulsado. Ya puedes detenerlo.",
+  .UsbStorageHint       = "Windows no puede leer los sistemas de archivos de "
+                          "Linux ni de Android. No formatees la unidad si te "
+                          "lo pide.",
+  .UsbStorageStop       = "Presiona cualquier tecla para detener",
+  .UsbStorageNotEjected = "El ordenador no lo ha expulsado. Presiona otra vez "
+                          "para detenerlo de todos modos.",
+  .UsbStorageStopped    = "Almacenamiento USB detenido",
+  .UsbStorageFailed     = "No se pudo iniciar el almacenamiento USB",
+  .UsbStorageChoose     = "Elige la unidad que verá el ordenador.",
 };

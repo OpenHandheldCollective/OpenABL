@@ -165,4 +165,20 @@ CONST LANG_STRINGS gLangRu = {
   .EntryUki              = "Единый образ ядра (UKI)",
   .InternalStorage       = "Внутренняя память",
   .RemovableStorage      = "Внешний носитель",
+
+  // USB storage
+  .UsbStorage           = "USB-накопитель",
+  .UsbStorageTitle      = "Доступ по USB",
+  .UsbStorageWaiting    = "Подключите USB-кабель к ПК.",
+  .UsbStorageConnected  = "Подключено. Перед остановкой извлеките накопитель "
+                          "на ПК.",
+  .UsbStorageEjected    = "Извлечено. Можно безопасно остановить.",
+  .UsbStorageHint       = "Windows не читает файловые системы Linux и Android. "
+                          "Не форматируйте диск, если система предложит.",
+  .UsbStorageStop       = "Нажмите любую кнопку для остановки",
+  .UsbStorageNotEjected = "ПК ещё не извлёк накопитель. Нажмите ещё раз, чтобы "
+                          "всё равно остановить.",
+  .UsbStorageStopped    = "USB-накопитель остановлен",
+  .UsbStorageFailed     = "Не удалось запустить USB-накопитель",
+  .UsbStorageChoose     = "Выберите диск, который увидит ПК.",
 };

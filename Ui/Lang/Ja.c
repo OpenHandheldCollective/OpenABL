@@ -164,4 +164,19 @@ CONST LANG_STRINGS gLangJa = {
   .EntryUki              = "統合カーネルイメージ（UKI）",
   .InternalStorage       = "内部ストレージ",
   .RemovableStorage      = "外部ストレージ",
+
+  // USB storage
+  .UsbStorage           = "USB ストレージ",
+  .UsbStorageTitle      = "USB で共有中",
+  .UsbStorageWaiting    = "USB ケーブルで PC に接続してください。",
+  .UsbStorageConnected  = "接続済み。停止する前に PC で取り出してください。",
+  .UsbStorageEjected    = "取り出し済み。安全に停止できます。",
+  .UsbStorageHint       = "Windows は Linux や Android のファイルシステムを読めません。"
+                          "フォーマットを求められても実行しないでください。",
+  .UsbStorageStop       = "任意のキーを押して停止",
+  .UsbStorageNotEjected = "PC でまだ取り出されていません。"
+                          "もう一度押すとそのまま停止します。",
+  .UsbStorageStopped    = "USB ストレージを停止しました",
+  .UsbStorageFailed     = "USB ストレージを開始できませんでした",
+  .UsbStorageChoose     = "PC に見せるドライブを選んでください。",
 };

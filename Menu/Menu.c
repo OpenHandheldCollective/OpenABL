@@ -27,6 +27,7 @@
 #include "Efi/SysInfo.h"
 #include "Efi/Uninstall.h"
 #include "Efi/UsbHost.h"
+#include "Efi/UsbStorage.h"
 #include "Efi/Files.h"
 #include "Ui/Lang.h"
 #include "Ui/Ui.h"
@@ -917,21 +918,17 @@ NoModelButModels (IN OUT MENU_STATE *M)
 
 // How often the menu asks fastboot whether it wrote a partition.
 #define REFRESH_FLASHED_MS 1000
+// Longest the menu serves a busy USB storage host before a frame.
+#define USB_STORAGE_BUSY_MS 100
 
-// Once fastboot has flashed or erased partitions and is idle, looks for
-// Linux and the boot entries again, so they show without a restart. The ABL
-// has reconnected the written partitions' filesystems by then.
+// Looks for Linux and the boot entries again after something else wrote to
+// storage, so they show without a restart.
 STATIC VOID
-RefreshFlashed (IN OUT MENU_STATE *M)
+Relook (IN OUT MENU_STATE *M)
 {
   CONST GPT_CFW_PART *Parts;
   UINTN               Count;
 
-  if (MenuHostAction (&M->Host, OPENABL_MENU_ACTION_REFRESH_FLASHED) !=
-      EFI_SUCCESS) {
-    return;
-  }
-  MenuLog ("fastboot wrote to storage: looking for Linux again");
   NestedDiskForget (gMenuEfiLog);
   UninstallForget ();
   M->Caps.CfwOnInternal =
@@ -944,6 +941,109 @@ RefreshFlashed (IN OUT MENU_STATE *M)
 #endif
 }
 
+// Once fastboot has flashed or erased partitions and is idle, looks for
+// Linux and the boot entries again. The ABL has reconnected the written
+// partitions' filesystems by then.
+STATIC VOID
+RefreshFlashed (IN OUT MENU_STATE *M)
+{
+  if (MenuHostAction (&M->Host, OPENABL_MENU_ACTION_REFRESH_FLASHED) !=
+      EFI_SUCCESS) {
+    return;
+  }
+  MenuLog ("fastboot wrote to storage: looking for Linux again");
+  Relook (M);
+}
+
+// USB storage
+
+// Tells the app what the gadget reports. It redraws only on a change.
+STATIC VOID
+UsbStorageShow (VOID)
+{
+  USB_STORAGE_STATUS Status;
+  USB_STORAGE_VIEW   View;
+
+  UsbStorageGetStatus (&Status);
+  View = (USB_STORAGE_VIEW){
+    .Connected = Status.Connected,
+    .Ejected   = Status.Ejected,
+    .Bytes     = Status.Bytes,
+  };
+  AppSetUsbStorage (&mApp, &View);
+}
+
+// The drive code's name for Target.
+STATIC USB_STORAGE_TARGET
+UsbStorageTargetOf (IN USB_TARGET Target)
+{
+  if (Target >= USB_TARGET_LUN0) {
+    return (USB_STORAGE_TARGET)(USB_STORAGE_LUN0 + (Target - USB_TARGET_LUN0));
+  }
+  return Target == USB_TARGET_SD_CARD ? USB_STORAGE_SD_CARD
+                                      : USB_STORAGE_USERDATA;
+}
+
+// Looks for the drives USB storage can share: userdata, the SD card and
+// internal storage's LUNs.
+STATIC VOID
+UsbStorageLook (IN OUT MENU_STATE *M)
+{
+  BOOLEAN Can = !M->BootPicker && gFastbootUp;
+
+  M->Caps.UsbStorage       = Can && UsbStorageAvailable (USB_STORAGE_USERDATA);
+  M->Caps.UsbStorageSdCard = Can && UsbStorageAvailable (USB_STORAGE_SD_CARD);
+  M->Caps.UsbStorageLuns = 0;
+  if (Can && UsbStorageAvailable (USB_STORAGE_LUN0)) {
+    M->Caps.UsbStorageLuns =
+      (UINT8)UsbStorageLuns (M->Caps.UsbStorageLunBytes, SETTINGS_MAX_LUNS);
+  }
+}
+
+// Shares Target (userdata, the SD card or a LUN) over USB in place of
+// fastboot's gadget. USB host, if the menu has it up, goes down first, as
+// it holds the same controller.
+STATIC VOID
+UsbStorageOn (
+  IN OUT MENU_STATE *M,
+  IN USB_TARGET      Target
+)
+{
+  EFI_STATUS Status;
+
+  if (gUsbLive) {
+    UsbHost (M, FALSE);
+  }
+  Status = Act (M, OPENABL_MENU_ACTION_GADGET_PAUSE);
+  if (Status != EFI_SUCCESS) {
+    AppOnFailed (&mApp, gStrings->UsbStorageFailed);
+    return;
+  }
+  Status = UsbStorageStart (UsbStorageTargetOf (Target), gMenuEfiLog);
+  if (Status != EFI_SUCCESS) {
+    MenuLog ("USB storage didn't start: %s", MENU_STATUS (Status));
+    Act (M, OPENABL_MENU_ACTION_GADGET_RESUME);
+    AppOnFailed (&mApp, gStrings->UsbStorageFailed);
+    return;
+  }
+  UsbStorageShow ();
+}
+
+// Takes the drive back and resumes fastboot. The computer may have changed
+// anything on it, Linux included, so it is looked at again.
+STATIC VOID
+UsbStorageOff (IN OUT MENU_STATE *M)
+{
+  if (!UsbStorageActive ()) {
+    return;
+  }
+  UsbStorageStop ();
+  Act (M, OPENABL_MENU_ACTION_GADGET_RESUME);
+  // The card may have been taken out meanwhile.
+  UsbStorageLook (M);
+  Relook (M);
+}
+
 // Drops boot, restart bootloader and power off while fastboot is busy, in
 // the frame they are picked. Act checks every restart again when it runs.
 STATIC COMMAND
@@ -954,8 +1054,10 @@ CheckFlash (
 {
   BOOLEAN Boot = Command.Kind == COMMAND_BOOT ||
                  Command.Kind == COMMAND_BOOT_ENTRY;
+  // USB storage pauses fastboot, which would cut a download short.
+  BOOLEAN Storage = Command.Kind == COMMAND_USB_STORAGE_START;
   BOOLEAN FlashSensitive =
-    Boot || Command.Kind == COMMAND_POWER_OFF ||
+    Boot || Storage || Command.Kind == COMMAND_POWER_OFF ||
     (Command.Kind == COMMAND_REBOOT && Command.Arg == REBOOT_LOADER);
 
   if (!FlashSensitive || !FlashInProgress (M)) {
@@ -964,6 +1066,9 @@ CheckFlash (
   if (Boot && mApp.Screen == SCREEN_BOOTING) {
     mApp.Screen =
       Command.Kind == COMMAND_BOOT_ENTRY ? SCREEN_ENTRIES : SCREEN_MENU;
+  }
+  if (Storage && mApp.Screen == SCREEN_USB_STORAGE) {
+    mApp.Screen = SCREEN_MENU;
   }
   AppNotify (&mApp, gStrings->FlashInProgress);
   return (COMMAND){0};
@@ -1157,6 +1262,13 @@ RunCommand (
   case COMMAND_OPEN_MENU:
     M->OpenMenu = TRUE;
     return TRUE;
+  case COMMAND_USB_STORAGE_START:
+    UsbStorageOn (M, (USB_TARGET)Command.Arg);
+    break;
+  case COMMAND_USB_STORAGE_STOP:
+    UsbStorageOff (M);
+    AppOnUsbStorageStopped (&mApp);
+    break;
   case COMMAND_RESET_SETTINGS: {
     EFI_STATUS Status;
 
@@ -1297,6 +1409,9 @@ RunMenu (
     return (MENU_END){MENU_END_FAILED, Status};
   }
   M.BootPicker = BootPicker;
+  // Only with fastboot's gadget to stand in for, which Boot entries before
+  // a boot doesn't have.
+  UsbStorageLook (&M);
   if (!BootPicker && M.CameBack == MENU_START_RESULT_NO_USB) {
     // USB host didn't come up (no drive, or XBL kept the core). Restart, so
     // the next boot brings it up before fastboot.
@@ -1383,6 +1498,7 @@ RunMenu (
   for (;;) {
     UINT64       Now = ClockNowMs ();
     UINT64       Until;
+    UINT64       Busy;
     INPUT_EVENTS Events = {0};
     COMMAND      Command;
     UINT16       Want;
@@ -1435,23 +1551,34 @@ RunMenu (
       InputKeysAfterBusy (&Keys, ClockNowMs ());
       continue;
     }
-    if (gFastbootUp && !M.RestartAt && ClockNowMs () >= M.RefreshAt) {
+    if (gFastbootUp && !M.RestartAt && !UsbStorageActive () &&
+        ClockNowMs () >= M.RefreshAt) {
       M.RefreshAt = ClockNowMs () + REFRESH_FLASHED_MS;
       RefreshFlashed (&M);
     }
-    // Give idle time to fastboot. The ABL serves one USB event per poll,
-    // and a download needs polls back to back.
+    // Give idle time to fastboot, or to USB storage in its place. The ABL
+    // serves one USB event per poll, and a download needs polls back to
+    // back. While the computer keeps USB storage busy, the window stretches
+    // up to USB_STORAGE_BUSY_MS, so commands don't wait on keys and frames.
     Until = ClockNowMs () + 8;
+    Busy  = ClockNowMs () + USB_STORAGE_BUSY_MS;
     for (;;) {
+      if (UsbStoragePoll ()) {
+        Until = MIN (ClockNowMs () + 8, Busy);
+      }
       Status = MenuHostPoll (&M.Host);
       if (Status != EFI_SUCCESS) {
         MenuLog ("the ABL asked to leave (%s)", MENU_STATUS (Status));
+        UsbStorageOff (&M);
         ViewDone ();
         return (MENU_END){MENU_END_LEFT, Status};
       }
       if (ClockNowMs () >= Until) {
         break;
       }
+    }
+    if (UsbStorageActive ()) {
+      UsbStorageShow ();
     }
   }
 }

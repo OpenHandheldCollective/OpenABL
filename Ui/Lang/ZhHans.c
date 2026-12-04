@@ -163,4 +163,18 @@ CONST LANG_STRINGS gLangZhHans = {
   .EntryUki         = "统一内核镜像（UKI）",
   .InternalStorage  = "内部存储",
   .RemovableStorage = "外置存储",
+
+  // USB storage
+  .UsbStorage           = "USB 存储",
+  .UsbStorageTitle      = "正在通过 USB 共享",
+  .UsbStorageWaiting    = "请用 USB 线连接电脑。",
+  .UsbStorageConnected  = "已连接。停止前请先在电脑上弹出。",
+  .UsbStorageEjected    = "已弹出，可以安全停止。",
+  .UsbStorageHint       = "Windows 无法读取 Linux 或 Android 文件系统。"
+                          "如果提示格式化，请勿格式化。",
+  .UsbStorageStop       = "按任意键停止",
+  .UsbStorageNotEjected = "电脑尚未弹出。再按一次仍将停止。",
+  .UsbStorageStopped    = "USB 存储已停止",
+  .UsbStorageFailed     = "无法启动 USB 存储",
+  .UsbStorageChoose     = "选择电脑看到的驱动器。",
 };

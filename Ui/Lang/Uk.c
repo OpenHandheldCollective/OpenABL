@@ -174,4 +174,20 @@ CONST LANG_STRINGS gLangUk = {
   .EntryUki         = "Уніфікований образ ядра (UKI)",
   .InternalStorage  = "Внутрішнє сховище",
   .RemovableStorage = "Зовнішнє сховище",
+
+  // USB storage
+  .UsbStorage           = "USB-накопичувач",
+  .UsbStorageTitle      = "Доступ через USB",
+  .UsbStorageWaiting    = "Під'єднайте USB-кабель до комп'ютера.",
+  .UsbStorageConnected  = "Під'єднано. Перед зупинкою вилучіть накопичувач на "
+                          "комп'ютері.",
+  .UsbStorageEjected    = "Вилучено. Можна безпечно зупинити.",
+  .UsbStorageHint       = "Windows не читає файлові системи Linux і Android. "
+                          "Не форматуйте диск, якщо система запропонує.",
+  .UsbStorageStop       = "Натисніть будь-яку кнопку, щоб зупинити",
+  .UsbStorageNotEjected = "Комп'ютер ще не вилучив накопичувач. Натисніть ще "
+                          "раз, щоб усе одно зупинити.",
+  .UsbStorageStopped    = "USB-накопичувач зупинено",
+  .UsbStorageFailed     = "Не вдалося запустити USB-накопичувач",
+  .UsbStorageChoose     = "Виберіть диск, який побачить комп'ютер.",
 };

@@ -43,6 +43,9 @@ typedef enum {
 #define SETTINGS_LANGUAGE_ONE(Id, Symbol) +1
 #define SETTINGS_LANGUAGES                (0 LANG_LIST (SETTINGS_LANGUAGE_ONE))
 
+// Most internal storage LUNs USB storage offers.
+#define SETTINGS_MAX_LUNS 8
+
 // Platform features that decide which choices are offered.
 typedef struct _SETTINGS_CAPS {
   BOOLEAN Android;
@@ -54,6 +57,14 @@ typedef struct _SETTINGS_CAPS {
   BOOLEAN DeviceInfo;
   // The ABL's log can be shown.
   BOOLEAN Log;
+  // userdata, or the SD card, can be shared over USB as a drive (fastboot
+  // runs, and XBL has the USB device protocol).
+  BOOLEAN UsbStorage;
+  BOOLEAN UsbStorageSdCard;
+  // Internal storage's LUNs, whole, which USB storage offers with the
+  // developer options on, and their sizes in bytes.
+  UINT8  UsbStorageLuns;
+  UINT64 UsbStorageLunBytes[SETTINGS_MAX_LUNS];
 } SETTINGS_CAPS;
 
 typedef struct _SETTINGS {

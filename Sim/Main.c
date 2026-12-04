@@ -219,8 +219,15 @@ STATIC CONST GPT_CFW_PART mCfwParts[] = {
 STATIC SETTINGS_CAPS
 SampleCaps (VOID)
 {
-  return (SETTINGS_CAPS){
-    .Android = TRUE, .UsbHost = TRUE, .CfwOnInternal = TRUE};
+  return (SETTINGS_CAPS){.Android          = TRUE,
+                         .UsbHost          = TRUE,
+                         .CfwOnInternal    = TRUE,
+                         .UsbStorage       = TRUE,
+                         .UsbStorageSdCard = TRUE,
+                         .UsbStorageLuns   = 4,
+                         .UsbStorageLunBytes = {
+                           119ULL << 30, 8ULL << 20, 8ULL << 20, 512ULL << 20
+                         }};
 }
 
 // The language of every app, from --lang.
@@ -477,6 +484,58 @@ SEntriesForce (
   AppStartEntries (A, Now, 0);
 }
 
+// USB storage's menu item opened, with userdata and an SD card to pick.
+STATIC VOID
+SUsbStorageTargets (
+  IN OUT APP *A,
+  IN UINT64   Now
+)
+{
+  (VOID)Now;
+  A->FocusItem = ITEM_USB_STORAGE;
+  AppInput (A, INPUT_SELECT);
+}
+
+// The same, with the developer options on, so internal storage's LUNs
+// show too.
+STATIC VOID
+SUsbStorageLuns (
+  IN OUT APP *A,
+  IN UINT64   Now
+)
+{
+  A->Settings.DeveloperOptions = TRUE;
+  SUsbStorageTargets (A, Now);
+}
+
+// USB storage sharing userdata, before a computer is connected.
+STATIC VOID
+SUsbStorage (
+  IN OUT APP *A,
+  IN UINT64   Now
+)
+{
+  USB_STORAGE_VIEW View = {.Bytes = 112ULL << 30};
+
+  SUsbStorageTargets (A, Now);
+  AppInput (A, INPUT_SELECT);
+  AppSetUsbStorage (A, &View);
+}
+
+// USB storage with a computer using it, after one key press.
+STATIC VOID
+SUsbStorageConnected (
+  IN OUT APP *A,
+  IN UINT64   Now
+)
+{
+  USB_STORAGE_VIEW View = {.Connected = TRUE, .Bytes = 112ULL << 30};
+
+  SUsbStorage (A, Now);
+  AppSetUsbStorage (A, &View);
+  AppInput (A, INPUT_SELECT);
+}
+
 STATIC CONST struct {
   CONST CHAR8  *Name;
   SESSION_SETUP Setup;
@@ -500,6 +559,10 @@ STATIC CONST struct {
   {"entries", SEntries},
   {"entries-countdown", SEntriesCountdown},
   {"entries-force", SEntriesForce},
+  {"usb-storage-targets", SUsbStorageTargets},
+  {"usb-storage-luns", SUsbStorageLuns},
+  {"usb-storage", SUsbStorage},
+  {"usb-storage-connected", SUsbStorageConnected},
 };
 
 STATIC APP mApp;

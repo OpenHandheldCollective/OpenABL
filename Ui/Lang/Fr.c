@@ -191,4 +191,21 @@ CONST LANG_STRINGS gLangFr = {
   .EntryUki         = "Image noyau unifiée (UKI)",
   .InternalStorage  = "Stockage interne",
   .RemovableStorage = "Stockage amovible",
+
+  // USB storage
+  .UsbStorage           = "Stockage USB",
+  .UsbStorageTitle      = "Partage en USB",
+  .UsbStorageWaiting    = "Branchez un câble USB à un ordinateur.",
+  .UsbStorageConnected  = "Connecté. Éjectez-le sur l'ordinateur avant "
+                          "d'arrêter.",
+  .UsbStorageEjected    = "Éjecté. Vous pouvez arrêter sans risque.",
+  .UsbStorageHint       = "Windows ne sait pas lire les systèmes de fichiers "
+                          "Linux ou Android. Ne formatez pas le lecteur s'il "
+                          "le propose.",
+  .UsbStorageStop       = "Appuyez sur une touche pour arrêter",
+  .UsbStorageNotEjected = "L'ordinateur ne l'a pas éjecté. Appuyez à nouveau "
+                          "pour arrêter quand même.",
+  .UsbStorageStopped    = "Stockage USB arrêté",
+  .UsbStorageFailed     = "Le stockage USB n'a pas pu démarrer",
+  .UsbStorageChoose     = "Choisissez le lecteur que verra l'ordinateur.",
 };
