@@ -19,8 +19,9 @@ UsbHostBoardOf (
   OUT USB_HOST_BOARD *Out
 )
 {
-  STATIC CONST CHAR8 *CONST Glink[] = {"SM4450", "SM6450", "SM8475", "SM8550",
-                                       "SM8650", "SM8750"};
+  STATIC CONST CHAR8 *CONST Glink[] = {"SM4450", "SM6450",  "SM8475",
+                                       "SM8550", "QCS8550", "QCM8550",
+                                       "SM8650", "SM8750",  "CQ8725S"};
   OABL_TEXT                 Trimmed;
 
   switch (ChipId) {
@@ -38,9 +39,13 @@ UsbHostBoardOf (
   case 654:
   case 634:
   case 700:
+  case 519:
   case 531:
+  case 536:
+  case 600:
   case 601:
   case 603:
+  case 618:
   case 682:
   case 639:
   case 706:
