@@ -644,6 +644,7 @@ FastbootPath (
     return Status;
   }
   gFastbootUp = TRUE;
+  DisplayHandoverArm (MenuHostLogFn);
 #ifdef OABL_SYSFONT
   // Qualcomm's fastboot screens need XBL's scaled system fonts. Provide
   // them where XBL has none (SM8750).
@@ -705,6 +706,7 @@ ModelListAfterRestart (IN CONST MENU_HOST *Host)
   MenuLog ("the model list, after the restart for it");
   QuirksPrepareStorage (QuirksChipId (), gMenuEfiLog);
   UsbHostOn ();
+  DisplayHandoverArm (MenuHostLogFn);
   AblConsoleHold (TRUE);
   End = MenuRun (Host, TRUE, MENU_START_RESULT_NONE);
   AblConsoleHold (FALSE);
@@ -808,6 +810,7 @@ EntriesBeforeBoot (
   } else {
     MenuLog ("menu timeout: %u s on Boot entries", Seconds);
   }
+  DisplayHandoverArm (MenuHostLogFn);
   AblConsoleHold (TRUE);
   End = MenuRunEntries (Host, Menu == BLS_MENU_FORCE ? 0 : Seconds);
   AblConsoleHold (FALSE);
