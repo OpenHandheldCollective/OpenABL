@@ -107,14 +107,19 @@ AddModels (
         !(DtPropAt (Blob, Dtbs.Items[Index].Size, 0, "compatible", &List) &&
           SocMatches (Soc, List))) {
       (*Others)++;
-    } else if (!IsKnown (Found, TextOf (Info.Model)) &&
-               VecPush (
-                 Found, (SCANNED_MODEL){Info.Model, Info.HasPanelRotation,
-                                        Info.PanelRotation}
-               )) {
-      // Found owns the name now.
-      Info.Model = NULL;
-      Added++;
+    } else if (!IsKnown (Found, TextOf (Info.Model))) {
+      DT_GAMEPAD Gamepad;
+      BOOLEAN    HasGamepad =
+        DtGamepadConfig (Blob, Dtbs.Items[Index].Size, &Gamepad);
+
+      if (VecPush (
+            Found, (SCANNED_MODEL){Info.Model, Info.HasPanelRotation,
+                                   Info.PanelRotation, HasGamepad, Gamepad}
+          )) {
+        // Found owns the name now.
+        Info.Model = NULL;
+        Added++;
+      }
     }
     DtInfoFree (&Info);
   }
