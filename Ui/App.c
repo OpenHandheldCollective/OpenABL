@@ -990,6 +990,82 @@ Activate (
   return None ();
 }
 
+// Left and right step settings backward/forward, toggle boolean options, and
+// enter/exit non-destructive sub-screens. Boot, reboot, USB storage, power-off,
+// and destructive actions ignore Left/Right and require Select (Power).
+STATIC COMMAND
+MenuStep (
+  IN OUT APP *A,
+  IN ITEM     Item,
+  IN INT32    Delta
+)
+{
+  SETTINGS *Settings = &A->Settings;
+
+  switch (Item) {
+  case ITEM_BOOT_SOURCE:
+    if (Delta < 0) {
+      for (INT32 Step = 0; Step < 3; Step++) {
+        BOOT_SOURCE Prev = Settings->BootSource;
+        SettingsNextBootSource (Settings, &A->Caps);
+        if (Settings->BootSource == Prev) {
+          break;
+        }
+      }
+      return Command (COMMAND_SAVE_SETTINGS, 0);
+    }
+    SettingsNextBootSource (Settings, &A->Caps);
+    return Command (COMMAND_SAVE_SETTINGS, 0);
+  case ITEM_ROTATION:
+    if (Delta < 0) {
+      for (INT32 Step = 0; Step < 4; Step++) {
+        SettingsNextRotation (Settings);
+      }
+    } else {
+      SettingsNextRotation (Settings);
+    }
+    return Command (COMMAND_SAVE_SETTINGS, 0);
+  case ITEM_BOOT_MODE:
+  case ITEM_ABL_MODE:
+  case ITEM_ALT_VOLUME_UP:
+  case ITEM_REVERSE_VOLUME:
+  case ITEM_CHARGING:
+  case ITEM_CUSTOM_LOGO:
+  case ITEM_USB_LIVE:
+  case ITEM_QUIESCE:
+  case ITEM_PANEL_LINES:
+  case ITEM_BOOT_LOG:
+  case ITEM_SD_DIAGNOSTICS:
+    return Activate (A, Item);
+  case ITEM_DEVELOPER_OPTIONS_BACK:
+    if (Delta < 0) {
+      return Activate (A, Item);
+    }
+    return None ();
+  case ITEM_LANGUAGE:
+  case ITEM_ENTRIES:
+  case ITEM_MODEL:
+  case ITEM_DEVICE_INFO:
+  case ITEM_LOG:
+  case ITEM_DEVELOPER_OPTIONS:
+    if (Delta > 0) {
+      return Activate (A, Item);
+    }
+    return None ();
+  case ITEM_START:
+  case ITEM_RESTART_LOADER:
+  case ITEM_RECOVERY:
+  case ITEM_OTHER_SLOT:
+  case ITEM_EDL:
+  case ITEM_USB_STORAGE:
+  case ITEM_UNINSTALL:
+  case ITEM_RESET_SETTINGS:
+  case ITEM_POWER_OFF:
+    return None ();
+  }
+  return None ();
+}
+
 // Up and down move the focus through the items, wrapping around. Back
 // leaves the developer options.
 STATIC COMMAND
@@ -1020,6 +1096,10 @@ MenuInput (
       DeveloperOptionsLeave (A);
     }
     return None ();
+  case INPUT_LEFT:
+    return MenuStep (A, Items[Focused], -1);
+  case INPUT_RIGHT:
+    return MenuStep (A, Items[Focused], 1);
   case INPUT_SELECT:
     return Activate (A, Items[Focused]);
   }
@@ -1070,9 +1150,12 @@ InfoInput (
     A->InfoList.Focus = (Focus + 1) % Count;
     break;
   case INPUT_BACK:
+  case INPUT_LEFT:
   case INPUT_SELECT:
     A->Screen    = SCREEN_MENU;
     A->FocusItem = A->LinesFrom;
+    break;
+  case INPUT_RIGHT:
     break;
   }
   return None ();
@@ -1103,8 +1186,10 @@ ModelsInput (
     A->ModelList.Focus = (Focus + 1) % Count;
     break;
   case INPUT_BACK:
+  case INPUT_LEFT:
     LeaveModels (A);
     break;
+  case INPUT_RIGHT:
   case INPUT_SELECT:
     if (Focus == 0) {
       // No model, so the OS gets the firmware's devicetree untouched.
@@ -1164,7 +1249,13 @@ EntriesInput (
     A->EntryList.Focus = (Focus + 1) % Count;
     break;
   case INPUT_BACK:
+  case INPUT_LEFT:
     return LeaveEntries (A);
+  case INPUT_RIGHT:
+    if (Focus >= A->EntryCount) {
+      return LeaveEntries (A);
+    }
+    break;
   case INPUT_SELECT:
     if (Focus < A->EntryCount) {
       A->Screen  = SCREEN_BOOTING;
@@ -1201,8 +1292,10 @@ LanguagesInput (
     A->LanguageList.Focus = (Focus + 1) % Count;
     break;
   case INPUT_BACK:
+  case INPUT_LEFT:
     LeaveLanguages (A);
     break;
+  case INPUT_RIGHT:
   case INPUT_SELECT:
     LeaveLanguages (A);
     if (Focus < LANG_COUNT && Focus != A->Settings.Language) {
@@ -1226,6 +1319,8 @@ ConfirmInput (
   switch (Input) {
   case INPUT_UP:
   case INPUT_DOWN:
+  case INPUT_LEFT:
+  case INPUT_RIGHT:
     A->ConfirmYes = !A->ConfirmYes;
     return None ();
   case INPUT_BACK:
@@ -1270,9 +1365,19 @@ UsbTargetsInput (
   case INPUT_DOWN:
     A->UsbTargetList.Focus = (Focus + 1) % Count;
     break;
-  case INPUT_SELECT:
+  case INPUT_LEFT:
   case INPUT_BACK:
-    if (Input == INPUT_SELECT && Focus + 1 < Count) {
+    A->Screen    = SCREEN_MENU;
+    A->FocusItem = ITEM_USB_STORAGE;
+    break;
+  case INPUT_RIGHT:
+    if (Focus + 1 >= Count) {
+      A->Screen    = SCREEN_MENU;
+      A->FocusItem = ITEM_USB_STORAGE;
+    }
+    break;
+  case INPUT_SELECT:
+    if (Focus + 1 < Count) {
       return StartUsbStorage (A, Targets[Focus]);
     }
     A->Screen    = SCREEN_MENU;
