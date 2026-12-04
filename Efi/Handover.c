@@ -22,6 +22,7 @@
 #include "Base/Memory.h"
 #include "Core/Carveouts.h"
 #include "Core/EfiData.h"
+#include "Efi/Display.h"
 #include "Efi/DisplayHandover.h"
 #include "Efi/DtFixup.h"
 #include "Efi/Dxe.h"
@@ -685,6 +686,7 @@ HandoverPrepare (
     }
     BufferFree (&Dtb);
   }
+  DisplayFreezeScanout ();
   Reclaim (Log);
   ReleaseKernelStaging (Log);
   ReleaseDeadRegions (Prepare->DevMode, Log);
@@ -702,6 +704,7 @@ HandoverBootReturned (IN LOG_SINK Log)
   UINT64               Len  = mStagingLen;
   EFI_STATUS           Status;
 
+  DisplayUnfreezeScanout (TRUE);
   mStagingBase = mStagingLen = 0;
   if (Len == 0) {
     return;

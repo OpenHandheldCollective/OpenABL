@@ -229,13 +229,19 @@ Act (
 {
   EFI_STATUS Status;
 
-  if (MenuHostActionResets (Action) && FlashInProgress (M)) {
-    MenuLog ("%s: not while flashing", MenuHostActionName (Action));
-    AppOnFailed (&mApp, gStrings->FlashInProgress);
-    return EFI_NOT_READY;
+  if (MenuHostActionResets (Action)) {
+    if (FlashInProgress (M)) {
+      MenuLog ("%s: not while flashing", MenuHostActionName (Action));
+      AppOnFailed (&mApp, gStrings->FlashInProgress);
+      return EFI_NOT_READY;
+    }
+    DisplayFreezeScanout ();
   }
   MenuLog ("action %s", MenuHostActionName (Action));
   Status = MenuHostAction (&M->Host, Action);
+  if (MenuHostActionResets (Action)) {
+    DisplayUnfreezeScanout (FALSE);
+  }
   MenuLog ("%s -> %s", MenuHostActionName (Action), MENU_STATUS (Status));
   return Status;
 }

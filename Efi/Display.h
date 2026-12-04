@@ -57,4 +57,14 @@ DisplayBlit (
   IN UINT32        H
 );
 
+// Latches the final splash frame in the primary Display Reserved bank and
+// stops DPU TearCheck/Autorefresh DMA before OS handover or reset.
+VOID
+DisplayFreezeScanout (VOID);
+
+// Restores scanout state if starting an OS image or reset action returned to
+// the menu. BankReleased is TRUE after ReleaseDisplay() freed secondary banks.
+VOID
+DisplayUnfreezeScanout (IN BOOLEAN BankReleased);
+
 #endif
