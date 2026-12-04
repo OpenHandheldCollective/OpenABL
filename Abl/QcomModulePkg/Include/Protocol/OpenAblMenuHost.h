@@ -122,11 +122,19 @@ typedef EFI_STATUS (EFIAPI *OPENABL_STORAGE_RUN) (
 typedef VOID (EFIAPI *OPENABL_STORAGE_LOG_SINK) (
     IN CONST UINT8 *Buffer, IN UINTN Size);
 
+/* Copies the newest *Size bytes of the log at most to Buffer, oldest first,
+ * and sets *Size to the bytes copied. With no Buffer, sets *Size to the bytes
+ * the log holds. The first line may be cut short. */
+typedef EFI_STATUS (EFIAPI *OPENABL_STORAGE_LOG_READ) (
+    IN OPENABL_STORAGE_PROTOCOL *This, OUT UINT8 *Buffer OPTIONAL,
+    IN OUT UINTN *Size);
+
 struct _OPENABL_STORAGE_PROTOCOL {
   OPENABL_STORAGE_ANDROID_PARAMS AndroidParams;
   OPENABL_STORAGE_BOOT_PREP      BootPrep;
   OPENABL_STORAGE_RUN            Run;
   OPENABL_STORAGE_LOG_SINK       LogSink;
+  OPENABL_STORAGE_LOG_READ       LogRead;
 };
 
 #endif /* __OPENABL_MENU_HOST_H__ */

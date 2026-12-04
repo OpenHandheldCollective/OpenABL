@@ -162,14 +162,15 @@ AblConsoleHold (IN BOOLEAN On)
   mHeld = On;
 }
 
-BOOLEAN
-AblConsoleRead (
-  IN UINTN         Max,
-  OUT OABL_BUFFER *Out
+UINTN
+AblConsoleCopy (
+  OUT UINT8 *Out OPTIONAL,
+  IN UINTN   Max
 )
 {
   CONST CONSOLE *Console = &mConsole;
-  UINTN          Count   = Console->End;
+  UINTN          End     = Console->End;
+  UINTN          Count   = End;
 
   if (Count > LOG_SIZE) {
     Count = LOG_SIZE;
@@ -177,13 +178,27 @@ AblConsoleRead (
   if (Count > Max) {
     Count = Max;
   }
+  if (Out) {
+    for (UINTN Index = 0; Index < Count; Index++) {
+      Out[Index] = Console->Log[(End - Count + Index) % LOG_SIZE];
+    }
+  }
+  return Count;
+}
+
+BOOLEAN
+AblConsoleRead (
+  IN UINTN         Max,
+  OUT OABL_BUFFER *Out
+)
+{
+  UINTN Count = AblConsoleCopy (NULL, Max);
+
   *Out = (OABL_BUFFER){0};
   if (!BufferReserve (Out, Count)) {
     return FALSE;
   }
-  for (UINTN Index = Console->End - Count; Index < Console->End; Index++) {
-    Out->Data[Out->Len++] = Console->Log[Index % LOG_SIZE];
-  }
+  Out->Len = AblConsoleCopy (Out->Data, Count);
   return TRUE;
 }
 

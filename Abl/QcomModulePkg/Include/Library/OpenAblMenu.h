@@ -26,4 +26,10 @@ BOOLEAN
 OpenAblAndroidParam (IN UINTN Index, OUT CONST CHAR8 **Key,
                      OUT CONST CHAR8 **Value);
 
+/* A copy of the OpenABL log, the one the menu's Log screen shows, oldest
+ * first. The caller frees *Log with FreePool. EFI_NOT_FOUND without the
+ * program or when the log is empty. */
+EFI_STATUS
+OpenAblLogRead (OUT CHAR8 **Log, OUT UINTN *Size);
+
 #endif /* __OPENABL_MENU_H__ */

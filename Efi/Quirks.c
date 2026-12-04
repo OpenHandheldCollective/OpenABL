@@ -1930,6 +1930,21 @@ PBootPrep (
   QuirksPrepareStorage (mInstalledChip, Sink);
 }
 
+STATIC EFI_STATUS EFIAPI
+PLogRead (
+  IN OPENABL_STORAGE_PROTOCOL *This,
+  OUT UINT8                   *Out OPTIONAL,
+  IN OUT UINTN                *Size
+)
+{
+  (VOID)This;
+  if (!Size) {
+    return EFI_INVALID_PARAMETER;
+  }
+  *Size = AblConsoleCopy (Out, Out ? *Size : MAX_UINTN);
+  return EFI_SUCCESS;
+}
+
 EFI_STATUS
 QuirksInstallProtocol (IN UINT32 Chip)
 {
@@ -1945,6 +1960,7 @@ QuirksInstallProtocol (IN UINT32 Chip)
   Protocol->BootPrep      = PBootPrep;
   Protocol->Run           = mRunFn;
   Protocol->LogSink       = AblConsoleSink;
+  Protocol->LogRead       = PLogRead;
   // Never freed: the interface lives as long as the menu.
   return gBS->InstallProtocolInterface (
     &Handle, &mStorageGuid, EFI_NATIVE_INTERFACE, Protocol

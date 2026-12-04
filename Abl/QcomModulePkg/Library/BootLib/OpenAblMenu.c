@@ -479,3 +479,33 @@ OpenAblAndroidParam (IN UINTN Index, OUT CONST CHAR8 **Key,
   }
   return FALSE;
 }
+
+EFI_STATUS
+OpenAblLogRead (OUT CHAR8 **Log, OUT UINTN *Size)
+{
+  OPENABL_STORAGE_PROTOCOL *Storage;
+  UINTN                     Held = 0;
+  UINT8                    *Buffer;
+
+  if ((Log == NULL) || (Size == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+  *Log = NULL;
+  *Size = 0;
+  Storage = LoadedProgram ();
+  if ((Storage == NULL) || (Storage->LogRead == NULL)) {
+    return EFI_NOT_FOUND;
+  }
+  Storage->LogRead (Storage, NULL, &Held);
+  if (Held == 0) {
+    return EFI_NOT_FOUND;
+  }
+  Buffer = AllocatePool (Held);
+  if (Buffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+  Storage->LogRead (Storage, Buffer, &Held);
+  *Log = (CHAR8 *)Buffer;
+  *Size = Held;
+  return EFI_SUCCESS;
+}

@@ -52,6 +52,14 @@ AblConsoleHide (VOID);
 VOID
 AblConsoleHold (IN BOOLEAN On);
 
+// Copies at most the newest Max bytes of the log to Out, oldest first, and
+// returns the bytes copied. With no Out, returns how many it would copy.
+UINTN
+AblConsoleCopy (
+  OUT UINT8 *Out OPTIONAL,
+  IN UINTN   Max
+);
+
 // Copies at most the newest Max bytes of the log into Out, oldest first.
 // Caller frees Out with BufferFree. Returns FALSE when out of memory.
 BOOLEAN
