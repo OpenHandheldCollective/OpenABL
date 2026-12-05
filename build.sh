@@ -4,7 +4,7 @@
 #   https://github.com/OpenHandheldCollective
 # Builds the ABL with the menu program for one or more chipsets:
 #
-#   ./build.sh <chipset...|all> [--no-standard-boot] [--clean]
+#   ./build.sh <chipset...|all> [--clean]
 #
 # Needs git and Docker. The sources are fetched by Scripts/fetch.sh; the
 # program (Makefile) and the ABL (Scripts/abl.sh) are built in the tianocore
@@ -24,7 +24,7 @@ WORKSPACE=/workspaces/LinuxLoader
 CHIPSETS="sdm845 sm4450 sm6115 sm6450 sm7675 sm8250 sm8475 sm8550 sm8650 sm8750"
 
 usage() {
-  echo "usage: ./build.sh <chipset...|all> [--no-standard-boot] [--clean]" >&2
+  echo "usage: ./build.sh <chipset...|all> [--clean]" >&2
   echo "chipsets: $CHIPSETS" >&2
   exit 1
 }
@@ -50,10 +50,9 @@ chipset() {
   esac
 }
 
-STANDARD_BOOT=1 CLEAN=0 ASKED=()
+CLEAN=0 ASKED=()
 while [ $# -gt 0 ]; do
   case $1 in
-    --no-standard-boot) STANDARD_BOOT=0 ;;
     --clean) CLEAN=1 ;;
     -*) echo "unknown option $1" >&2; usage ;;
     all) ASKED+=($CHIPSETS) ;;
@@ -115,10 +114,9 @@ export ABL_CLEAN=$CLEAN
 "
 for soc in "${ASKED[@]}"; do
   chipset "$soc"
-  features=""
-  [ "$STANDARD_BOOT" = 1 ] && features="standard-boot,card-logo"
+  features="standard-boot,card-logo"
   for f in $OWN; do
-    features="${features:+$features,}$f"
+    features="$features,$f"
   done
   params=("${COMMON[@]}" "PVMFW_ENABLED=$PVMFW" "DISABLE_KERNEL_PROTOCOL=$((1 - KERNEL_PROTOCOL))")
   [ "$BUNDLED_USB" = 1 ] && params+=(ABL_USB_HOST_BUNDLED_STACK=1)

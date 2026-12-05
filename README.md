@@ -166,7 +166,6 @@ it.
 
 | Option | |
 |---|---|
-| `--no-standard-boot` | Leave out standard boot (Linux then boots only from the default boot file) |
 | `--clean` | Build each chipset from scratch |
 
 The first build downloads Qualcomm's ABL source (tianocore edk2 from
