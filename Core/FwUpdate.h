@@ -22,21 +22,21 @@
 #define FW_UPDATE_SUCCESS            0u
 #define FW_UPDATE_ERROR_UNSUCCESSFUL 1u
 #define FW_UPDATE_ERROR_RESOURCES    2u
-#define FW_UPDATE_ERROR_VERSION      3u
 #define FW_UPDATE_ERROR_FORMAT       4u
 #define FW_UPDATE_ERROR_AUTH         5u
 #define FW_UPDATE_ERROR_BATTERY      7u
 
-// The FirmwareUpdate record in misc: LE32 version, LE32 status.
+// SETTINGS_FLAG_LAST_FIRMWARE_UPDATE in misc: LE32 version, LE32 status.
 #define FW_UPDATE_RECORD_SIZE 8
 
 CONST CHAR8 *
 FwUpdateStatusName (IN UINT32 Status);
 
-// Parses a sha256sum line. FALSE if it's malformed or for another file.
+// Finds Name's digest in a sha256sum file: the first line for Name (in any
+// case) or with no name. FALSE if there's none.
 BOOLEAN
 FwUpdateSha256Line (
-  IN OABL_TEXT    Line,
+  IN OABL_TEXT    Text,
   IN CONST CHAR8 *Name,
   OUT UINT8       Digest[SHA256_SIZE]
 );
@@ -50,7 +50,6 @@ typedef struct _FW_UPDATE_INPUT {
   OABL_BYTES Installed;
   // The smaller of the two abl partitions.
   UINT64  PartitionSize;
-  BOOLEAN Force;
 } FW_UPDATE_INPUT;
 
 typedef struct _FW_UPDATE_CHECK {

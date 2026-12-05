@@ -4,9 +4,9 @@
 #   https://github.com/OpenHandheldCollective
 
 # Stages an OpenABL image on the ESP. OpenABL installs it on the next boot
-# into Linux.
+# into Linux or Android (not recovery or the charger screen).
 #
-#   openabl-update [--esp DIR] [--force] abl_signed-<CHIPSET>.elf
+#   openabl-update [--esp DIR] abl_signed-<CHIPSET>.elf
 #   openabl-update [--esp DIR] --cancel
 #   openabl-update --status
 
@@ -19,7 +19,7 @@ CLASS=c02d2ab2-3223-42be-9608-e280
 die() { echo "openabl-update: $*" >&2; exit 1; }
 
 usage() {
-  echo "usage: openabl-update [--esp DIR] [--force] IMAGE.elf" >&2
+  echo "usage: openabl-update [--esp DIR] IMAGE.elf" >&2
   echo "       openabl-update [--esp DIR] --cancel" >&2
   echo "       openabl-update --status" >&2
   exit 2
@@ -32,7 +32,6 @@ status_name() {
     0) echo "success" ;;
     1) echo "unsuccessful (see OpenABL's log)" ;;
     2) echo "too large for the abl partition" ;;
-    3) echo "not newer than the installed version (use --force)" ;;
     4) echo "not a valid image for this device" ;;
     5) echo "damaged: its SHA-256 doesn't match" ;;
     7) echo "battery too low; it stays staged for the next boot" ;;
@@ -47,7 +46,37 @@ status() {
     *) die "the ESRT's firmware isn't OpenABL's ($(cat "$ESRT/fw_class"))" ;;
   esac
   echo "installed:    $(pair "$(cat "$ESRT/fw_version")")"
-  echo "last attempt: $(pair "$(cat "$ESRT/last_attempt_version")"), $(status_name "$(cat "$ESRT/last_attempt_status")")"
+  last=$(cat "$ESRT/last_attempt_version")
+  if [ "$last" = 0 ]; then
+    last="unknown version"
+  else
+    last=$(pair "$last")
+  fi
+  echo "last attempt: $last, $(status_name "$(cat "$ESRT/last_attempt_status")")"
+}
+
+# The battery must be at 30%, or 15% while charging: a power cut while the
+# active slot is written leaves the device needing EDL. OpenABL checks again
+# where the firmware can (not on SM6115, which has no charger protocol), so
+# this is the only check there.
+MIN_BATTERY=30
+MIN_BATTERY_CHARGING=15
+battery() {
+  for supply in /sys/class/power_supply/*; do
+    [ "$(cat "$supply/type" 2> /dev/null)" = Battery ] || continue
+    [ "$(cat "$supply/present" 2> /dev/null || echo 1)" = 1 ] || continue
+    level=$(cat "$supply/capacity" 2> /dev/null || :)
+    [ -n "$level" ] || continue
+    state=$(cat "$supply/status" 2> /dev/null || :)
+    need=$MIN_BATTERY
+    case $state in
+      Charging | Full) need=$MIN_BATTERY_CHARGING ;;
+    esac
+    [ "$level" -ge "$need" ] ||
+      die "the battery is at $level% ($state); charge it to $need% first"
+    return 0
+  done
+  echo "openabl-update: no battery level found; make sure it's charged" >&2
 }
 
 find_esp() {
@@ -73,11 +102,10 @@ tag() {
   dd if="$1" bs=1 skip=$((at + 8 + $2)) count=16 2> /dev/null | tr -d '\000'
 }
 
-ESP="" FORCE=0 CANCEL=0 IMAGE=""
+ESP="" CANCEL=0 IMAGE=""
 while [ $# -gt 0 ]; do
   case $1 in
     --esp) [ $# -ge 2 ] || usage; ESP=$2; shift ;;
-    --force) FORCE=1 ;;
     --cancel) CANCEL=1 ;;
     --status) status; exit 0 ;;
     -*) usage ;;
@@ -91,7 +119,7 @@ find_esp
 DIR=$ESP/openabl/update
 
 if [ "$CANCEL" = 1 ]; then
-  rm -f "$DIR"/*.elf "$DIR"/*.elf.sha256 "$DIR"/force
+  rm -f "$DIR"/*.elf "$DIR"/*.elf.sha256
   sync
   echo "openabl-update: nothing staged on $ESP"
   exit 0
@@ -110,14 +138,12 @@ fi
 CHIPSET=$(tag "$IMAGE" 0)
 VERSION=$(tag "$IMAGE" 16)
 [ -n "$CHIPSET" ] || die "$IMAGE has no image tag (too old?)"
+battery
 
 mkdir -p "$DIR"
-rm -f "$DIR"/*.elf "$DIR"/*.elf.sha256 "$DIR"/force
+rm -f "$DIR"/*.elf "$DIR"/*.elf.sha256
 cp "$IMAGE" "$DIR/$NAME.tmp"
 mv "$DIR/$NAME.tmp" "$DIR/$NAME"
 echo "$SUM  $NAME" > "$DIR/$NAME.sha256"
-if [ "$FORCE" = 1 ]; then
-  : > "$DIR/force"
-fi
 sync
-echo "openabl-update: staged OpenABL $VERSION for $CHIPSET on $ESP, reboot into Linux to install"
+echo "openabl-update: staged OpenABL $VERSION for $CHIPSET on $ESP, reboot to install"

@@ -581,7 +581,7 @@ FirmwareTables (
   }
   WriteLe32 (&Class.Data4[4], Id);
   // No record yet, so report this version as a success.
-  if (SettingsFlagGet (SETTINGS_RECORD_FIRMWARE_UPDATE, &Last) &&
+  if (SettingsFlagGet (SETTINGS_FLAG_LAST_FIRMWARE_UPDATE, &Last) &&
       Last.Len == FW_UPDATE_RECORD_SIZE) {
     LastVersion = ReadLe32 (Last.Data);
     LastStatus  = ReadLe32 (Last.Data + 4);

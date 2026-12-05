@@ -25,8 +25,6 @@ FwUpdateStatusName (IN UINT32 Status)
     return "unsuccessful";
   case FW_UPDATE_ERROR_RESOURCES:
     return "too large";
-  case FW_UPDATE_ERROR_VERSION:
-    return "not a newer version";
   case FW_UPDATE_ERROR_FORMAT:
     return "not a valid image for this device";
   case FW_UPDATE_ERROR_AUTH:
@@ -49,8 +47,9 @@ HexDigit (IN CHAR8 Char)
   return -1;
 }
 
-BOOLEAN
-FwUpdateSha256Line (
+// One sha256sum line, without its newline.
+STATIC BOOLEAN
+Sha256OneLine (
   IN OABL_TEXT    Line,
   IN CONST CHAR8 *Name,
   OUT UINT8       Digest[SHA256_SIZE]
@@ -59,9 +58,6 @@ FwUpdateSha256Line (
   OABL_TEXT File;
   UINTN     At;
 
-  if (TextFindChar (Line, '\n', &At)) {
-    Line = TextSub (Line, 0, At);
-  }
   if (Line.Len < 2 * SHA256_SIZE) {
     return FALSE;
   }
@@ -82,7 +78,32 @@ FwUpdateSha256Line (
   if (TextFindLastChar (File, '/', &At)) {
     File = TextSub (File, At + 1, File.Len);
   }
-  return File.Len == 0 || TextEqStr (File, Name);
+  // FAT names aren't case sensitive.
+  return File.Len == 0 || TextEqNoCase (File, Name);
+}
+
+BOOLEAN
+FwUpdateSha256Line (
+  IN OABL_TEXT    Text,
+  IN CONST CHAR8 *Name,
+  OUT UINT8       Digest[SHA256_SIZE]
+)
+{
+  while (Text.Len) {
+    OABL_TEXT Line = Text;
+    UINTN     At;
+
+    if (TextFindChar (Text, '\n', &At)) {
+      Line = TextSub (Text, 0, At);
+      Text = TextSub (Text, At + 1, Text.Len);
+    } else {
+      Text = TextSub (Text, Text.Len, Text.Len);
+    }
+    if (Sha256OneLine (TextTrim (Line), Name, Digest)) {
+      return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 STATIC VOID
@@ -114,6 +135,13 @@ FwUpdateCheck (
   CONST CHAR8     *Differs;
 
   ZeroMem (Out, sizeof (*Out));
+  // For the ESRT if it's refused before the full check: the tag's version,
+  // unchecked. Replaced below once the image has been checked.
+  if (AblImageRead (In->Staged.Ptr, In->Staged.Len, FALSE, &Out->New, NULL) ==
+      ABL_IMAGE_OK) {
+    Out->Version = UefiVersionPair (Out->New.Version);
+  }
+  ZeroMem (&Out->New, sizeof (Out->New));
   if (!In->Sha256.Len) {
     Refuse (Out, FW_UPDATE_ERROR_AUTH, "no %s.sha256", In->Name);
     return;
@@ -193,16 +221,9 @@ FwUpdateCheck (
     SPrint (Out->Why, sizeof (Out->Why), "%s is installed", Out->New.Version);
     return;
   }
-  if (Out->Version <= UefiVersionPair (Out->Old.Version) && !In->Force) {
-    Refuse (
-      Out, FW_UPDATE_ERROR_VERSION, "%s isn't newer than the installed %s",
-      Out->New.Version, Out->Old.Version
-    );
-    return;
-  }
+  // Any version, older ones too.
   SPrint (
-    Out->Why, sizeof (Out->Why), "%s %s over %s, MBN v%u%s", Out->New.Chipset,
-    Out->New.Version, Out->Old.Version, Out->New.MbnVersion,
-    In->Force ? ", forced" : ""
+    Out->Why, sizeof (Out->Why), "%s %s over %s, MBN v%u", Out->New.Chipset,
+    Out->New.Version, Out->Old.Version, Out->New.MbnVersion
   );
 }

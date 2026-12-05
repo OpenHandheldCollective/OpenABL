@@ -83,7 +83,7 @@ CJK_FONT := $(OBJ)/cjk-sc.oablf
 LANG_SRCS := $(sort $(wildcard Ui/Lang/*.c))
 ASSETS := Font=$(FONT) FontCjk=$(CJK_FONT)
 
-.PHONY: all sim clean
+.PHONY: all sim test clean
 all: $(OUT)/openabl-menu.efi
 
 # Linked as a boot service driver: an application would be unloaded when it
@@ -151,5 +151,17 @@ $(OBJ)/sim-$(VARIANT)/assets.o: $(OBJ)/$(VARIANT)/assets.c
 
 -include $(SIM_OBJS:.o=.d)
 
+# Host tests for the firmware update checks (Core/Sha2, Core/AblImage,
+# Core/FwUpdate), on synthetic signed images.
+TEST_SRCS := Tests/FwUpdate.c Core/Sha2.c Core/AblImage.c Core/FwUpdate.c \
+	Core/EfiData.c $(sort $(wildcard Base/*.c)) Host/Host.c
+
+test: build/test/openabl-test
+	build/test/openabl-test
+build/test/openabl-test: $(TEST_SRCS) $(wildcard Base/*.h Core/*.h)
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g -std=gnu11 -I. -Wall -Wextra -Wno-unused-parameter -Werror \
+		-o $@ $(TEST_SRCS) -lm
+
 clean:
-	rm -rf build/obj build/menu build/sim
+	rm -rf build/obj build/menu build/sim build/test

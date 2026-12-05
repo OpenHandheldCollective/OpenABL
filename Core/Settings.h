@@ -134,8 +134,9 @@ typedef struct _SETTINGS {
 #define SETTINGS_KEY_BOOT_LOG           "BootLog"
 #define SETTINGS_KEY_SD_DIAGNOSTICS     "SdDiagnostics"
 
-// The menu's one-off flags: each is set for the next boot and cleared once
-// used.
+// Values kept in misc's store apart from the settings, read and written with
+// SettingsFlagGet and SettingsFlagSet. Most are one-off: set for the next
+// boot and cleared once used.
 
 // Opens the model list once, at the next boot.
 #define SETTINGS_FLAG_SHOW_MODEL_MENU "ShowModelMenu"
@@ -148,11 +149,9 @@ typedef struct _SETTINGS {
 // Uninstall CFW made Android the boot mode only so recovery could wipe
 // Android's data. The first boot that isn't recovery's puts Linux back.
 #define SETTINGS_FLAG_LINUX_AFTER_RECOVERY "LinuxAfterRecovery"
-
-// Records kept in the store.
-
-// Last firmware update attempt, for the ESRT (Core/FwUpdate.h).
-#define SETTINGS_RECORD_FIRMWARE_UPDATE "FirmwareUpdate"
+// The last firmware update attempt (FW_UPDATE_RECORD_SIZE bytes, see
+// Core/FwUpdate.h), for the ESRT. Not one-off: the next attempt replaces it.
+#define SETTINGS_FLAG_LAST_FIRMWARE_UPDATE "LastFirmwareUpdate"
 
 // Rules
 

@@ -21,7 +21,6 @@
 
 #define STATUS_TEXT(Status) StatusText ((Status), (CHAR8[STATUS_TEXT_SIZE]){0})
 
-#define FORCE_FILE FW_UPDATE_DIR "\\force"
 // abl is 1 MiB on every device.
 #define IMAGE_LIMIT  ((UINTN)1 << 20)
 #define SHA256_LIMIT 4096
@@ -210,8 +209,9 @@ Record (
 
   WriteLe32 (Data, Version);
   WriteLe32 (Data + 4, Status);
-  if (SettingsFlagSet (SETTINGS_RECORD_FIRMWARE_UPDATE, Data, sizeof (Data)) !=
-      EFI_SUCCESS) {
+  if (SettingsFlagSet (
+        SETTINGS_FLAG_LAST_FIRMWARE_UPDATE, Data, sizeof (Data)
+      ) != EFI_SUCCESS) {
     LogLine (Log, "firmware update: the result couldn't be stored in misc");
   }
 }
@@ -224,9 +224,9 @@ RemoveStaged (
 )
 {
   CHAR8       *Sha256   = SPrintAlloc ("%s.sha256", Path);
-  CONST CHAR8 *Paths[3] = {Path, Sha256, FORCE_FILE};
+  CONST CHAR8 *Paths[2] = {Path, Sha256};
 
-  for (UINTN Index = 0; Index < 3; Index++) {
+  for (UINTN Index = 0; Index < 2; Index++) {
     EFI_STATUS Status;
 
     if (!Paths[Index]) {
@@ -245,10 +245,12 @@ RemoveStaged (
 
 FW_UPDATE_OUTCOME
 FwUpdateRun (
-  IN CONST MENU_HOST *Host,
-  IN EFI_HANDLE      *Volumes,
-  IN UINTN            Count,
-  IN LOG_SINK         Log
+  IN CONST MENU_HOST     *Host,
+  IN EFI_HANDLE          *Volumes,
+  IN UINTN                Count,
+  IN FW_UPDATE_SHOW       Show OPTIONAL,
+  IN VOID                *Context,
+  IN LOG_SINK             Log
 )
 {
   EFI_HANDLE        Fs     = NULL;
@@ -262,6 +264,8 @@ FwUpdateRun (
   FW_UPDATE_CHECK   Check;
   UINT64            PartSize;
   BOOLEAN           Keep    = FALSE;
+  EFI_STATUS        Battery = EFI_SUCCESS;
+  BOOLEAN           Failed  = FALSE;
   FW_UPDATE_OUTCOME Outcome = FW_UPDATE_NOT_WRITTEN;
 
   for (UINTN Index = 0; Index < Count && !Path; Index++) {
@@ -302,7 +306,6 @@ FwUpdateRun (
         .Sha256        = TextOf (Sha256),
         .Installed     = BytesOf (Installed.Data, Installed.Len),
         .PartitionSize = PartSize,
-        .Force         = FilesExists (Fs, FORCE_FILE),
       };
       FwUpdateCheck (&In, &Check);
     }
@@ -315,22 +318,51 @@ FwUpdateRun (
       Check.Why
     );
     Record (Check.Version, Check.Status, Log);
-  } else if (MenuHostAction (Host, OPENABL_MENU_ACTION_BATTERY_OK) !=
-             EFI_SUCCESS) {
+    Failed = TRUE;
+  } else if ((Battery = MenuHostAction (
+                Host, OPENABL_MENU_ACTION_BATTERY_OK
+              )) != EFI_SUCCESS &&
+             Battery != EFI_UNSUPPORTED) {
     LogLine (
       Log, "firmware update: the battery is too low; staged for the next boot"
     );
     Record (Check.Version, FW_UPDATE_ERROR_BATTERY, Log);
     Keep = TRUE;
   } else {
+    if (Battery == EFI_UNSUPPORTED) {
+      // No ChargerEx, as on SM6115. openabl-update checks the battery before
+      // it stages an image; files copied by hand get no check.
+      LogLine (
+        Log, "firmware update: the battery can't be checked here; going on"
+      );
+    }
     LogPrint (
       Log, "firmware update: installing %s; don't power off", Check.Why
     );
+    if (Show) {
+      Show (
+        FW_UPDATE_SCREEN_INSTALLING, Check.New.Version, FW_UPDATE_SUCCESS,
+        "", Context
+      );
+    }
     if (Install (
           &Slots, BytesOf (Staged.Data, Staged.Len),
           BytesOf (Installed.Data, Check.Old.Size), Log
         )) {
       Outcome = FW_UPDATE_WRITTEN;
+      if (Show) {
+        Show (
+          FW_UPDATE_SCREEN_DONE, Check.New.Version, FW_UPDATE_SUCCESS, "",
+          Context
+        );
+      }
+    } else {
+      Failed       = TRUE;
+      Check.Status = FW_UPDATE_ERROR_UNSUCCESSFUL;
+      AsciiStrCopy (
+        Check.Why, sizeof (Check.Why),
+        "abl couldn't be written; the old ABL was put back"
+      );
     }
     Record (
       Check.Version,
@@ -341,6 +373,12 @@ FwUpdateRun (
   }
   if (!Keep) {
     RemoveStaged (Fs, Path, Log);
+  }
+  if (Failed && Show) {
+    Show (
+      FW_UPDATE_SCREEN_FAILED, Check.New.Version, Check.Status, Check.Why,
+      Context
+    );
   }
   BufferFree (&Staged);
   BufferFree (&Installed);

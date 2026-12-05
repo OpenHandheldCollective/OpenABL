@@ -191,6 +191,10 @@ translate it, and add its symbol to that list. Strings left out show in English.
 The simulator's `--lang` accepts a symbol (`En`, `Es`, `Fr`, `Ru`, `Uk`, `Ja`,
 `ZhHans`, `Ko`).
 
+**Tests:** `make test` builds and runs host tests for the firmware update
+checks (`Core/Sha2`, `Core/AblImage`, `Core/FwUpdate`) on synthetic signed
+images. It needs only a C compiler.
+
 GitHub Actions (`.github/workflows/build.yml`) builds every chipset when a
 `v*` tag is pushed and uploads the images to that tag's release, with
 `openabl-<TAG>-source.tar.xz`: this repository and the sources it fetches,
@@ -203,29 +207,42 @@ archive for an existing release. CI keeps the sources it fetches in the
 
 ## Firmware updates
 
-OpenABL can be updated from Linux, without fastboot:
+OpenABL can update itself, without fastboot. From Linux:
 
 ```bash
 openabl-update abl_signed-SM8550.elf
 ```
 
 `Linux/openabl-update` copies the image and its `.sha256` to
-`\openabl\update\` on the ESP. On the next boot into Linux, OpenABL checks
+`\openabl\update\` on the ESP. Without Linux, copy them there yourself,
+on any drive the boot source allows, such as the SD card. The image can
+have any name ending in `.elf`; its checksum file is the same name plus
+`.sha256`, holding a `sha256sum` line.
+
+OpenABL looks for an update on every boot into Linux or Android, but not
+on a boot into recovery or the charger screen. It checks
 it against the ABL in the active slot. XBL won't fall back to the other
 slot, so the image is only written if:
 
 - its SHA-256 matches the `.sha256`
 - its segment hashes check out and it fits in `abl`
-- it's for the same chipset and a newer version (`--force` skips the
-  version check)
+- it's for the same chipset as the installed ABL. Any version can be
+  installed, older ones too.
 - the ELF type, MBN version, software id and kind of signature match the
   installed ABL
-- the battery is charged enough to flash
+- the battery is charged enough to flash. `openabl-update` also wants
+  30% (15% while charging) before it stages an image. On chips whose
+  firmware can't read the battery (SM6115) that's the only check.
 
-The inactive slot is written first, then the active one, each read back and
-retried up to three times, then the device restarts. A slot that still
-fails gets the old image back. If the battery is too low the update stays
-staged for the next boot.
+While it writes, the screen says which version is being installed and not
+to turn the device off. The inactive slot is written first, then the active
+one, each read back and retried up to three times, then the device
+restarts. A slot that still fails gets the old image back. If the battery
+is too low the update stays staged for the next boot.
+
+If the update is refused or a write fails, the staged files are removed and
+the screen says the update failed and that the files need to be copied
+again (run `openabl-update` again) to retry. Linux then boots as usual.
 
 To see how it went:
 
@@ -233,9 +250,8 @@ To see how it went:
 openabl-update --status
 ```
 
-This reads the ESRT's `last_attempt_status`: 0 success, 2 too large, 3 not
-newer, 4 wrong image, 5 bad SHA-256, 7 battery low, 1 anything else (see the
-log).
+This reads the ESRT's `last_attempt_status`: 0 success, 2 too large, 4
+wrong image, 5 bad SHA-256, 7 battery low, 1 anything else (see the log).
 
 Only images with the image tag can be installed this way, so the first one
 has to be flashed with fastboot.

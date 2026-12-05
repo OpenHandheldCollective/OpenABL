@@ -217,12 +217,17 @@ ReadTag (
   OUT ABL_IMAGE  *Out
 )
 {
-  CONST UINT8 *Found = NULL;
-  UINTN        Magic = sizeof (ABL_IMAGE_TAG_MAGIC) - 1;
+  STATIC CONST CHAR8 Plus1[] = ABL_IMAGE_TAG_MAGIC_PLUS_1;
+  CONST UINT8       *Found   = NULL;
+  UINTN              Magic   = ABL_IMAGE_TAG_MAGIC_SIZE;
 
   for (UINTN At = 0; At + Magic <= Size; At++) {
-    if (Data[At] == ABL_IMAGE_TAG_MAGIC[0] &&
-        CompareMem (Data + At, ABL_IMAGE_TAG_MAGIC, Magic) == 0) {
+    UINTN Same = 0;
+
+    while (Same < Magic && Data[At + Same] + 1 == (UINT8)Plus1[Same]) {
+      Same++;
+    }
+    if (Same == Magic) {
       if (Found || !InBounds (Size, At, ABL_IMAGE_TAG_SIZE)) {
         return FALSE;
       }

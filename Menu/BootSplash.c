@@ -22,9 +22,12 @@
 #include "Efi/Display.h"
 #include "Efi/Files.h"
 #include "Efi/Qcom.h"
+#include "Ui/Lang.h"
 
 extern CONST UINT8 gOablAssetFont[];
 extern CONST UINTN gOablAssetFontSize;
+extern CONST UINT8 gOablAssetFontCjk[];
+extern CONST UINTN gOablAssetFontCjkSize;
 
 // The panel, its rotation, and a canvas the size of the upright screen.
 typedef struct _SPLASH_STATE {
@@ -362,28 +365,31 @@ MenuAnimFinish (VOID)
 }
 #endif
 
-VOID
-MenuBootSplash (
-  IN CONST MENU_HOST         *Host,
-  IN CONST MENU_BOOT_CONTEXT *Ctx
+// Opens the panel and a canvas the size of the upright screen, turned as
+// the menu would be. Size gets the panel's size and turn, for the log.
+STATIC BOOLEAN
+SplashOpen (
+  IN CONST MENU_BOOT_CONTEXT *Ctx,
+  OUT SPLASH_STATE           *Splash,
+  OUT CHAR8                  *Size,
+  IN UINTN                    SizeCap
 )
 {
-  SPLASH_STATE Splash = {0};
-  EFI_STATUS   Status = DisplayOpenPanel (&Splash.Display);
-  UINTN        PanelW;
-  UINTN        PanelH;
-  UINT32       LogicalW;
-  UINT32       LogicalH;
-  UINT16       PanelRotation;
-  UINT16       FirmwareRotation = 0;
-  CHAR8        Size[64];
+  EFI_STATUS Status;
+  UINTN      PanelW;
+  UINTN      PanelH;
+  UINT32     LogicalW;
+  UINT32     LogicalH;
+  UINT16     PanelRotation;
+  UINT16     FirmwareRotation = 0;
 
-  (VOID)Host;
+  ZeroMem (Splash, sizeof (*Splash));
+  Status = DisplayOpenPanel (&Splash->Display);
   if (EFI_ERROR (Status)) {
     MenuLog ("splash: no graphics output: %s", MENU_STATUS (Status));
-    return;
+    return FALSE;
   }
-  DisplaySize (&Splash.Display, &PanelW, &PanelH);
+  DisplaySize (&Splash->Display, &PanelW, &PanelH);
   // Rotate as the menu would: the model's rotation or the tall panel
   // default, plus the firmware's own rotation.
   if (Ctx->ModelRotation == ROTATION_NONE && PanelH > PanelW) {
@@ -398,21 +404,41 @@ MenuBootSplash (
     QcomClearPanelTurn ();
   }
   QcomFirmwarePanelRotation (PanelW, PanelH, &FirmwareRotation);
-  Splash.Degrees = (UINT16)((PanelRotation + FirmwareRotation) % 360);
+  Splash->Degrees = (UINT16)((PanelRotation + FirmwareRotation) % 360);
   LogicalSize (
-    (UINT32)PanelW, (UINT32)PanelH, Splash.Degrees, &LogicalW, &LogicalH
+    (UINT32)PanelW, (UINT32)PanelH, Splash->Degrees, &LogicalW, &LogicalH
   );
-  Splash.Px      = AllocatePool ((UINTN)LogicalW * LogicalH * 4);
-  Splash.Scratch = AllocatePool ((UINTN)PanelW * PanelH * 4);
-  if (!Splash.Px || !Splash.Scratch) {
-    SplashFree (&Splash);
+  Splash->Px      = AllocatePool ((UINTN)LogicalW * LogicalH * 4);
+  Splash->Scratch = AllocatePool ((UINTN)PanelW * PanelH * 4);
+  if (!Splash->Px || !Splash->Scratch) {
+    SplashFree (Splash);
+    return FALSE;
+  }
+  CanvasInit (&Splash->Canvas, Splash->Px, (INT32)LogicalW, (INT32)LogicalH);
+  SPrint (
+    Size, SizeCap, "%llux%llu, turned %u\xc2\xb0", (UINT64)PanelW,
+    (UINT64)PanelH, Splash->Degrees
+  );
+  return TRUE;
+}
+
+VOID
+MenuBootSplash (
+  IN CONST MENU_HOST         *Host,
+  IN CONST MENU_BOOT_CONTEXT *Ctx
+)
+{
+  SPLASH_STATE Splash;
+  UINT32       LogicalW;
+  UINT32       LogicalH;
+  CHAR8        Size[64];
+
+  (VOID)Host;
+  if (!SplashOpen (Ctx, &Splash, Size, sizeof (Size))) {
     return;
   }
-  CanvasInit (&Splash.Canvas, Splash.Px, (INT32)LogicalW, (INT32)LogicalH);
-  SPrint (
-    Size, sizeof (Size), "%llux%llu, turned %u\xc2\xb0", (UINT64)PanelW,
-    (UINT64)PanelH, Splash.Degrees
-  );
+  LogicalW = (UINT32)Splash.Canvas.W;
+  LogicalH = (UINT32)Splash.Canvas.H;
 #ifdef OABL_CARD_LOGO
   {
     SPLASH_FRAME *Frames;
@@ -482,4 +508,154 @@ MenuBootSplash (
     Size
   );
   SplashFree (&Splash);
+}
+
+// Draws String centred across the canvas with its baseline at Y, shrunk to
+// fit 90% of the width.
+STATIC VOID
+DrawCentred (
+  IN OUT CANVAS  *Canvas,
+  IN float        Y,
+  IN float        Em,
+  IN FONT_WEIGHT  Weight,
+  IN CONST CHAR8 *String,
+  IN UINT32       Color
+)
+{
+  float W   = TextAdvance (Em, Weight, String);
+  float Max = (float)Canvas->W * 0.9f;
+
+  if (W > Max) {
+    Em *= Max / W;
+    W = Max;
+  }
+  DrawText (
+    Canvas, ((float)Canvas->W - W) / 2.0f, Y, Em, Weight, String, Color
+  );
+}
+
+// How long each update screen stays up at least. Writing abl takes about a
+// second, so without a wait the screen that says it's being installed
+// would hardly show.
+#define UPDATE_INSTALLING_MS 3000
+#define UPDATE_DONE_MS       3000
+#define UPDATE_FAILED_MS     8000
+
+// When the installing screen went up, 0 if it hasn't.
+STATIC UINT64 mInstallingShownMs;
+
+VOID
+MenuUpdateScreen (
+  IN CONST MENU_BOOT_CONTEXT *Ctx,
+  IN MENU_UPDATE_REASON       Reason,
+  IN CONST CHAR8             *Version,
+  IN CONST CHAR8             *Why
+)
+{
+  BOOLEAN Failed =
+    Reason != MENU_UPDATE_INSTALLING && Reason != MENU_UPDATE_DONE;
+  SPLASH_STATE Splash;
+  CHAR8        Size[64];
+  CHAR8        Title[128];
+  CONST CHAR8 *Cause = NULL;
+  CONST CHAR8 *Detail;
+  float        H;
+  float        Em;
+  float        Y;
+
+#ifdef OABL_CARD_LOGO
+  // Nothing should draw over this screen.
+  AnimStop ();
+#endif
+  // Keep the installing screen up long enough to read.
+  if (Reason != MENU_UPDATE_INSTALLING && mInstallingShownMs) {
+    UINT64 Shown = ClockNowMs () - mInstallingShownMs;
+
+    if (Shown < UPDATE_INSTALLING_MS) {
+      gBS->Stall ((UINTN)(UPDATE_INSTALLING_MS - Shown) * 1000);
+    }
+    mInstallingShownMs = 0;
+  }
+  if (!SplashOpen (Ctx, &Splash, Size, sizeof (Size))) {
+    return;
+  }
+  LangSet (Ctx->Language);
+  switch (Reason) {
+  case MENU_UPDATE_INSTALLING:
+  case MENU_UPDATE_DONE:
+    break;
+  case MENU_UPDATE_TOO_LARGE:
+    Cause = gStrings->UpdateTooLarge;
+    break;
+  case MENU_UPDATE_WRONG_DEVICE:
+    Cause = gStrings->UpdateWrongDevice;
+    break;
+  case MENU_UPDATE_DAMAGED:
+    Cause = gStrings->UpdateDamaged;
+    break;
+  default:
+    Cause = gStrings->UpdateNotWritten;
+    break;
+  }
+  if (Failed) {
+    AsciiStrCopy (Title, sizeof (Title), gStrings->UpdateFailed);
+    Detail = gStrings->UpdateCopyAgain;
+  } else if (Reason == MENU_UPDATE_DONE) {
+    LangFill (Title, sizeof (Title), gStrings->UpdatedOpenAbl, &Version, 1);
+    Detail = gStrings->UpdateRestarting;
+  } else {
+    LangFill (Title, sizeof (Title), gStrings->UpdatingOpenAbl, &Version, 1);
+    Detail = gStrings->DontTurnOff;
+  }
+  FillRect (
+    &Splash.Canvas, 0, 0, Splash.Canvas.W, Splash.Canvas.H, 0x000000, 255
+  );
+  if (FontLoad (gOablAssetFont, gOablAssetFontSize)) {
+    // CJK glyphs, after the font's own.
+    FontAddFallback (gOablAssetFontCjk, gOablAssetFontCjkSize);
+    H = (float)Splash.Canvas.H;
+    // Capitals 5% of the screen tall, at least 18 pixels.
+    Em = (H * 0.05f < 18.0f ? 18.0f : H * 0.05f) / FontCapHeight (1.0f);
+    Y  = Failed ? H * 0.40f : H * 0.47f;
+    DrawCentred (
+      &Splash.Canvas, Y, Em, FONT_WEIGHT_MEDIUM, Title,
+      Failed ? 0xFF5555 : 0xFFFFFF
+    );
+    if (Cause) {
+      Y += Em * 1.4f;
+      DrawCentred (
+        &Splash.Canvas, Y, Em * 0.7f, FONT_WEIGHT_REGULAR, Cause, 0xFFFFFF
+      );
+      // The details are in English, like the log.
+      if (Why && Why[0]) {
+        Y += Em * 1.0f;
+        DrawCentred (
+          &Splash.Canvas, Y, Em * 0.55f, FONT_WEIGHT_REGULAR, Why, 0x999999
+        );
+      }
+    }
+    Y += Em * 1.4f;
+    DrawCentred (
+      &Splash.Canvas, Y, Em * 0.7f, FONT_WEIGHT_REGULAR, Detail,
+      Reason == MENU_UPDATE_INSTALLING ? 0xFF5555 : 0xFFFFFF
+    );
+  }
+  ShowFrame (&Splash);
+  SplashFree (&Splash);
+  if (Failed) {
+    MenuLog (
+      "firmware update: the failure screen is up for %u s (%s)",
+      UPDATE_FAILED_MS / 1000, Size
+    );
+    gBS->Stall (UPDATE_FAILED_MS * 1000);
+  } else if (Reason == MENU_UPDATE_DONE) {
+    MenuLog ("firmware update: the installed screen is up (%s)", Size);
+    gBS->Stall (UPDATE_DONE_MS * 1000);
+  } else {
+    MenuLog ("firmware update: the installing screen is up (%s)", Size);
+    mInstallingShownMs = ClockNowMs ();
+    if (!mInstallingShownMs) {
+      mInstallingShownMs = 1;
+    }
+  }
 }
