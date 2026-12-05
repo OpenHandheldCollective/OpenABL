@@ -21,7 +21,12 @@
 
 #include "Base/OablBase.h"
 
-#define ABL_IMAGE_TAG_MAGIC "OABLIMG1"
+// The magic is "OABLIMG1". The menu, which is inside every image, keeps it
+// with each byte one higher (ABL_IMAGE_TAG_MAGIC_PLUS_1) so that its own
+// copy can't be taken for the tag, even if FVMAIN is ever stored
+// uncompressed.
+#define ABL_IMAGE_TAG_MAGIC_PLUS_1 "PBCMJNH2"
+#define ABL_IMAGE_TAG_MAGIC_SIZE   8
 #define ABL_IMAGE_TAG_SIZE  40
 #define ABL_IMAGE_TEXT_MAX  16
 

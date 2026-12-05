@@ -162,6 +162,15 @@ typedef struct _LANG_STRINGS {
   CONST CHAR8 *UninstallFailed;
   CONST CHAR8 *Uninstalling;
   CONST CHAR8 *DontTurnOff;
+  CONST CHAR8 *UpdatingOpenAbl; // {} is the version being installed
+  CONST CHAR8 *UpdatedOpenAbl; // {} is the version just installed
+  CONST CHAR8 *UpdateRestarting;
+  CONST CHAR8 *UpdateFailed;
+  CONST CHAR8 *UpdateCopyAgain; // the staged files were removed
+  CONST CHAR8 *UpdateNotWritten; // why it failed: anything else
+  CONST CHAR8 *UpdateTooLarge;
+  CONST CHAR8 *UpdateWrongDevice; // another chipset, MBN version or signature
+  CONST CHAR8 *UpdateDamaged; // SHA-256 or no .sha256
   CONST CHAR8 *UninstallNotFound;
   CONST CHAR8 *UninstallUntrusted;
   CONST CHAR8 *UninstallWriteFailed;

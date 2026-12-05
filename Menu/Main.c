@@ -28,6 +28,7 @@
 #include "Efi/Quirks.h"
 #include "Efi/UsbHost.h"
 #include "Efi/Files.h"
+#include "Core/FwUpdate.h"
 #include "Efi/FwUpdate.h"
 #ifdef OABL_SYSFONT
 #include "Efi/SysFont.h"
@@ -113,6 +114,7 @@ BootContextOf (
     .Rotation      = State.Settings.Rotation,
     .ModelRotation = State.Settings.ModelRotation,
     .CustomLogo    = State.Settings.CustomLogo,
+    .Language      = State.Settings.Language,
   };
   AsciiStrCopy (Ctx->Model, sizeof (Ctx->Model), State.Settings.Model);
   AsciiStrCopy (Ctx->Version, sizeof (Ctx->Version), MENU_VERSION);
@@ -870,6 +872,39 @@ LinuxAfterRecovery (
 // Installs a staged ABL update and restarts. Returns if there wasn't one
 // or it wasn't written.
 STATIC VOID
+UpdateScreen (
+  IN FW_UPDATE_SCREEN Screen,
+  IN CONST CHAR8     *Version,
+  IN UINT32           Status,
+  IN CONST CHAR8     *Why,
+  IN VOID            *Context
+)
+{
+  MENU_UPDATE_REASON Reason;
+
+  switch (Status) {
+  case FW_UPDATE_ERROR_RESOURCES:
+    Reason = MENU_UPDATE_TOO_LARGE;
+    break;
+  case FW_UPDATE_ERROR_FORMAT:
+    Reason = MENU_UPDATE_WRONG_DEVICE;
+    break;
+  case FW_UPDATE_ERROR_AUTH:
+    Reason = MENU_UPDATE_DAMAGED;
+    break;
+  default:
+    Reason = MENU_UPDATE_NOT_WRITTEN;
+    break;
+  }
+  if (Screen == FW_UPDATE_SCREEN_INSTALLING) {
+    Reason = MENU_UPDATE_INSTALLING;
+  } else if (Screen == FW_UPDATE_SCREEN_DONE) {
+    Reason = MENU_UPDATE_DONE;
+  }
+  MenuUpdateScreen ((CONST MENU_BOOT_CONTEXT *)Context, Reason, Version, Why);
+}
+
+STATIC VOID
 FirmwareUpdate (IN CONST MENU_HOST *Host)
 {
   MENU_BOOT_CONTEXT Ctx;
@@ -882,7 +917,8 @@ FirmwareUpdate (IN CONST MENU_HOST *Host)
   }
   QuirksPrepareStorage (QuirksChipId (), gMenuEfiLog);
   MenuBootVolumes (&Ctx, &Volumes, &Count);
-  Outcome = FwUpdateRun (Host, Volumes, Count, gMenuEfiLog);
+  Outcome =
+    FwUpdateRun (Host, Volumes, Count, UpdateScreen, &Ctx, gMenuEfiLog);
   FreePool (Volumes);
   if (Outcome == FW_UPDATE_WRITTEN) {
     MenuLog ("firmware updated; restarting into it");
@@ -931,6 +967,13 @@ RunBoot (
     );
     EFI_STATUS Status;
 
+    // Android boots install updates too, from a drive the boot source
+    // allows (the SD card). Not on the charger's boot, and not into
+    // recovery, which should get the device going without writing ABL.
+    if (!Charger && !Recovery) {
+      FirmwareUpdate (Host);
+    }
+
     MenuLog ("%s", Recovery ? "booting Android's recovery" : "booting Android");
     Status = MenuHostAction (
       Host, Recovery ? OPENABL_MENU_ACTION_BOOT_ANDROID_RECOVERY
@@ -941,7 +984,6 @@ RunBoot (
     // Linux boot.
     return FastbootPath (Host, MENU_START_RESULT_ANDROID_FAILED);
   }
-  // Updates are staged from Linux, so only Linux boots look for one.
   FirmwareUpdate (Host);
   Usb = (State->Flags & OPENABL_MENU_STATE_USB_HOST) &&
         (State->Settings.BootSource == BOOT_SOURCE_USB || Alt);

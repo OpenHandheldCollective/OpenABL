@@ -60,7 +60,8 @@
  * nothing was written, EFI_NOT_READY while fastboot is busy. Polled, so not
  * logged. */
 #define OPENABL_MENU_ACTION_REFRESH_FLASHED       21
-/* EFI_NOT_READY if the battery is too low to flash. */
+/* EFI_NOT_READY if the battery is too low to flash, EFI_UNSUPPORTED if it
+ * can't be checked (no ChargerEx, as on SM6115). */
 #define OPENABL_MENU_ACTION_BATTERY_OK            22
 
 typedef struct {

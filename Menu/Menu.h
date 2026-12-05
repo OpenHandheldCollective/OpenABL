@@ -124,6 +124,8 @@ typedef struct _MENU_BOOT_CONTEXT {
   UINT16 Rotation, ModelRotation;
   // Draw the splash, or keep the manufacturer's logo.
   BOOLEAN CustomLogo;
+  // The menu's language, for the firmware update screen.
+  UINT8 Language;
   // The ABL's version, or the program's without one.
   CHAR8 Version[16];
 } MENU_BOOT_CONTEXT;
@@ -141,6 +143,31 @@ VOID
 MenuBootSplash (
   IN CONST MENU_HOST         *Host,
   IN CONST MENU_BOOT_CONTEXT *Ctx
+);
+
+typedef enum {
+  MENU_UPDATE_INSTALLING,
+  MENU_UPDATE_DONE,
+  // Why it failed.
+  MENU_UPDATE_NOT_WRITTEN,
+  MENU_UPDATE_TOO_LARGE,
+  MENU_UPDATE_WRONG_DEVICE,
+  MENU_UPDATE_DAMAGED,
+} MENU_UPDATE_REASON;
+
+// With MENU_UPDATE_INSTALLING, shows that OpenABL Version is being
+// installed and the device must stay on, until the next call. With
+// MENU_UPDATE_DONE, shows that it was installed and the device restarts,
+// for a few seconds. Otherwise shows that the update failed, why (Why adds
+// the details, in English), and that its files must be copied again, for a
+// few seconds before the boot goes on. Each screen stays up long enough to
+// read, however fast the write was.
+VOID
+MenuUpdateScreen (
+  IN CONST MENU_BOOT_CONTEXT *Ctx,
+  IN MENU_UPDATE_REASON       Reason,
+  IN CONST CHAR8             *Version,
+  IN CONST CHAR8             *Why
 );
 
 // Shows the animation's last frame now, if it is still running, and stops

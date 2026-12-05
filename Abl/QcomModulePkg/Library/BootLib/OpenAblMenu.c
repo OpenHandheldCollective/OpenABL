@@ -244,7 +244,17 @@ HostDoAction (IN OPENABL_MENU_HOST_PROTOCOL *This, IN UINT32 Action)
                                  OPENABL_MENU_ACTION_CHARGER_SCREEN_ON);
   case OPENABL_MENU_ACTION_BATTERY_OK: {
     UINT32 Voltage = 0;
-    BOOLEAN Ok = TargetBatterySocOk (&Voltage);
+    VOID *ChargerEx = NULL;
+    BOOLEAN Ok;
+
+    /* TargetBatterySocOk says yes without ChargerEx (SM6115 has no PMI632
+     * for it), so say the battery can't be checked instead. */
+    if (gBS->LocateProtocol (&gChargerExProtocolGuid, NULL, &ChargerEx) ==
+        EFI_NOT_FOUND) {
+      DEBUG ((EFI_D_ERROR, "OpenAblMenu: no ChargerEx, battery unknown\n"));
+      return EFI_UNSUPPORTED;
+    }
+    Ok = TargetBatterySocOk (&Voltage);
 
     DEBUG ((EFI_D_ERROR, "OpenAblMenu: battery %u mV, %a to flash\n", Voltage,
             Ok ? "enough" : "not enough"));

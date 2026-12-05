@@ -167,6 +167,15 @@ CONST LANG_STRINGS gLangKo = {
   .UninstallFailed           = "제거 실패",
   .Uninstalling              = "CFW 제거 중",
   .DontTurnOff               = "기기의 전원을 끄지 마세요.",
+  .UpdatingOpenAbl           = "OpenABL을 {}(으)로 업데이트 중",
+  .UpdatedOpenAbl            = "OpenABL을 {}(으)로 업데이트했습니다",
+  .UpdateRestarting          = "다시 시작하는 중",
+  .UpdateFailed              = "OpenABL 업데이트 실패",
+  .UpdateCopyAgain           = "다시 시도하려면 업데이트 파일을 다시 복사하세요.",
+  .UpdateNotWritten          = "업데이트를 설치할 수 없습니다.",
+  .UpdateTooLarge            = "이 기기에 비해 업데이트가 너무 큽니다.",
+  .UpdateWrongDevice         = "이 기기용 업데이트가 아닙니다.",
+  .UpdateDamaged             = "업데이트 파일이 손상되었습니다.",
   .UninstallNotFound         = "내부 저장소에 Linux가 없습니다.",
   .UninstallUntrusted =
     "파티션 테이블을 신뢰할 수 없어 아무것도 변경하지 "
