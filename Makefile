@@ -6,11 +6,11 @@
 # build.sh runs this in its container; to run it directly, fetch the sources
 # first with Scripts/fetch.sh:
 #
-#   make FEATURES=standard-boot,card-logo
+#   make FEATURES=park-display
 #
-# FEATURES (each becomes an OABL_ define):
-#   standard-boot     UEFI boot manager, BLS entries, UKIs, extlinux.conf
-#   card-logo         boot logo from a logo folder on the card
+# Standard boot (UEFI boot manager, BLS entries, UKIs, extlinux.conf) and
+# the boot logo from the card are always built. FEATURES adds chip-specific
+# parts (each becomes an OABL_ define):
 #   sdcc-sm4450       SD card fix for SM4450's XBL (also sdcc-sm6450,
 #                     sdcc-sm7675)
 #   loader-quirks     XBL workarounds needed by OS loaders (SDM845, SM6115)
@@ -43,10 +43,10 @@ PYTHON   ?= python3
 MICROUI  ?= build/microui
 VERSION  := $(shell cat VERSION)
 EDK2     ?= build/edk2
-FEATURES ?= standard-boot,card-logo,sdcc-sm4450,sdcc-sm6450,sdcc-sm7675,loader-quirks
+FEATURES ?= sdcc-sm4450,sdcc-sm6450,sdcc-sm7675,loader-quirks
 OUT      ?= build/menu
 
-KNOWN := standard-boot card-logo sdcc-sm4450 sdcc-sm6450 sdcc-sm7675 \
+KNOWN := sdcc-sm4450 sdcc-sm6450 sdcc-sm7675 \
 	loader-quirks park-display
 comma := ,
 LIST := $(subst $(comma), ,$(FEATURES))

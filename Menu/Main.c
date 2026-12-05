@@ -30,11 +30,9 @@
 #include "Efi/Files.h"
 #include "Core/FwUpdate.h"
 #include "Efi/FwUpdate.h"
-#ifdef OABL_STANDARD_BOOT
 #include "Boot/Bli.h"
 #include "Boot/Booter.h"
 #include "Core/Bls.h"
-#endif
 
 MENU_HOST gMenuHost;
 BOOLEAN   gMenuHostSet;
@@ -200,7 +198,6 @@ FilesHost (IN CONST MENU_BOOT_CONTEXT *Ctx)
                               (VOID *)Ctx};
 }
 
-#ifdef OABL_STANDARD_BOOT
 // Returns none. The model's devicetree is installed in BeforeStart, from
 // the image's drive.
 STATIC BOOLEAN
@@ -305,22 +302,7 @@ StandardBoot (
   BooterFree (&Booter);
   return Status;
 }
-#else
-STATIC EFI_STATUS
-StandardBoot (
-  IN CONST MENU_HOST         *Host,
-  IN CONST EFI_HANDLE        *Volumes,
-  IN UINTN                    Count,
-  IN CONST MENU_BOOT_CONTEXT *Ctx
-)
-{
-  (VOID)Host, (VOID)Volumes, (VOID)Count, (VOID)Ctx;
-  MenuLog ("built without standard boot");
-  return EFI_UNSUPPORTED;
-}
-#endif
 
-#ifdef OABL_STANDARD_BOOT
 // Starts what Boot entries picked (an entry or a drive's default file) and
 // clears the pick. Returns TRUE if it started.
 STATIC BOOLEAN
@@ -367,7 +349,6 @@ BootPick (
   BliSet ("LoaderEntryOneShot", Id);
   return StandardBoot (Host, &Drive, 1, Ctx) == EFI_SUCCESS;
 }
-#endif
 
 // Runs the Linux boot on the drives the boot source allows. Returns
 // EFI_SUCCESS if an image ran and returned.
@@ -398,13 +379,11 @@ BootDrives (IN CONST MENU_HOST *Host)
     MenuLog ("no drive the boot source allows");
     return EFI_NOT_FOUND;
   }
-#ifdef OABL_STANDARD_BOOT
   if (BootPick (Host, &Ctx, Volumes, Count)) {
     FreePool (Volumes);
     Status = EFI_SUCCESS;
     goto Done;
   }
-#endif
   Status = StandardBoot (Host, Volumes, Count, &Ctx);
   FreePool (Volumes);
   MenuBootVolumes (&Ctx, &Volumes, &Count);
@@ -416,14 +395,10 @@ BootDrives (IN CONST MENU_HOST *Host)
     Status = EFI_NOT_FOUND;
   }
   FreePool (Volumes);
-#ifdef OABL_STANDARD_BOOT
 Done:
-#endif
-#ifdef OABL_CARD_LOGO
   // End the animation on its last frame, which the panel keeps through the
   // hand-over.
   MenuAnimFinish ();
-#endif
   return Status;
 }
 
@@ -709,7 +684,6 @@ ModelListAfterRestart (IN CONST MENU_HOST *Host)
   return MenuHostAction (Host, OPENABL_MENU_ACTION_RESTART_BOOTLOADER);
 }
 
-#ifdef OABL_STANDARD_BOOT
 // Size limit for loader.conf.
 #define LOADER_CONF_LIMIT ((UINTN)64 << 10)
 
@@ -814,7 +788,6 @@ EntriesBeforeBoot (
   }
   return End.Kind != MENU_END_OPEN_MENU;
 }
-#endif
 
 // Uninstall CFW made Android the boot mode so recovery could wipe Android's
 // data, and flagged it. On the first boot that isn't recovery's (the restart
@@ -979,7 +952,6 @@ RunBoot (
   FirmwareUpdate (Host);
   Usb = (State->Flags & OPENABL_MENU_STATE_USB_HOST) &&
         (State->Settings.BootSource == BOOT_SOURCE_USB || Alt);
-#ifdef OABL_STANDARD_BOOT
   if (!EntriesBeforeBoot (Host, Usb)) {
     MenuLog ("Boot entries: Back, so the menu");
     if (Usb) {
@@ -989,7 +961,6 @@ RunBoot (
     }
     return FastbootPath (Host, MENU_START_RESULT_NONE);
   }
-#endif
   Result = LinuxBoot (Host, Usb, &UsbUp);
   MenuLog ("nothing booted (%u); the menu says why", Result);
   HoldLogUntilKey (State);

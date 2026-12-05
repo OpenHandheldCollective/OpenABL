@@ -32,9 +32,7 @@
 #include "Ui/Lang.h"
 #include "Ui/Ui.h"
 #include "View/View.h"
-#ifdef OABL_STANDARD_BOOT
 #include "Boot/BootEntries.h"
-#endif
 
 extern CONST UINT8 gOablAssetFont[];
 extern CONST UINTN gOablAssetFontSize;
@@ -447,7 +445,6 @@ Scan (
   return EFI_SUCCESS;
 }
 
-#ifdef OABL_STANDARD_BOOT
 // The drives Boot entries lists, and each row's drive and id.
 STATIC BOOT_ENTRIES_VOLUMES mVolumes;
 STATIC UINTN                mEntryVolume[MAX_ENTRIES];
@@ -585,7 +582,6 @@ PickEntry (IN UINTN Index)
   BufferFree (&Pick);
   MenuLog ("Boot entries: %s (%s)", mEntryIds[Index], MENU_STATUS (Status));
 }
-#endif
 
 // Returns TRUE if Start Linux can boot without a restart. A USB drive also
 // needs live USB host, since fastboot holds the controller.
@@ -936,9 +932,7 @@ Relook (IN OUT MENU_STATE *M)
   AppSetCaps (&mApp, &M->Caps);
   Count = UninstallCfwParts (&Parts);
   AppSetCfwParts (&mApp, Parts, Count);
-#ifdef OABL_STANDARD_BOOT
   FillEntries (M, &mApp);
-#endif
 }
 
 // Once fastboot has flashed or erased partitions and is idle, looks for
@@ -1094,12 +1088,10 @@ RunCommand (
     CONST CHAR8 *Args[1];
     CHAR8        Why[192];
 
-#ifdef OABL_STANDARD_BOOT
     if (Command.Kind == COMMAND_BOOT_ENTRY &&
         (UINTN)Command.Arg < mApp.EntryCount) {
       PickEntry ((UINTN)Command.Arg);
     }
-#endif
     // Linux with no device model: if the drives have devicetrees to pick
     // from, ask for one instead of booting.
     if (!M->BootPicker && NoModelButModels (M)) {
@@ -1112,10 +1104,8 @@ RunCommand (
       return TRUE;
     }
     Status  = Act (M, OPENABL_MENU_ACTION_START);
-#ifdef OABL_STANDARD_BOOT
     // The restart didn't happen: don't leave the pick for a later Start.
     SettingsFlagSet (SETTINGS_FLAG_BOOT_ENTRY_ONCE, NULL, 0);
-#endif
     if (Status == EFI_NOT_READY) {
       // A flash started after CheckFlash. Act said so.
       if (Command.Kind == COMMAND_BOOT_ENTRY) {
@@ -1133,13 +1123,11 @@ RunCommand (
     SETTINGS     Was     = M->Stored;
     CONST CHAR8 *Failure = Save (M, &Want);
     AppSetSettings (&mApp, &M->Stored);
-#ifdef OABL_STANDARD_BOOT
     // Only these change what Start would try.
     if (M->Stored.BootMode != Was.BootMode ||
         M->Stored.BootSource != Was.BootSource) {
       FillEntries (M, &mApp);
     }
-#endif
     if (Failure) {
       AppOnFailed (&mApp, Failure);
     }
@@ -1452,9 +1440,7 @@ RunMenu (
     UINTN               Count = UninstallCfwParts (&Parts);
     AppSetCfwParts (&mApp, Parts, Count);
   }
-#ifdef OABL_STANDARD_BOOT
   FillEntries (&M, &mApp);
-#endif
   AppSetPhysicalSize (&mApp, (UINT32)PanelW, (UINT32)PanelH);
   if (QcomFirmwarePanelRotation (PanelW, PanelH, &FirmwareRotation)) {
     AppSetFirmwareRotation (&mApp, FirmwareRotation);

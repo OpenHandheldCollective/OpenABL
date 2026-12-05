@@ -114,15 +114,15 @@ export ABL_CLEAN=$CLEAN
 "
 for soc in "${ASKED[@]}"; do
   chipset "$soc"
-  features="standard-boot,card-logo"
+  features=""
   for f in $OWN; do
-    features="$features,$f"
+    features="${features:+$features,}$f"
   done
   params=("${COMMON[@]}" "PVMFW_ENABLED=$PVMFW" "DISABLE_KERNEL_PROTOCOL=$((1 - KERNEL_PROTOCOL))")
   [ "$BUNDLED_USB" = 1 ] && params+=(ABL_USB_HOST_BUNDLED_STACK=1)
   [ -n "$ABL_EXTRA" ] && params+=("$ABL_EXTRA")
   quoted=$(printf " '%s'" "${params[@]}")
-  SCRIPT+="echo \"Building the program for $soc ($features)\"
+  SCRIPT+="echo \"Building the program for $soc (${features:-no extra features})\"
 make -s -C /openabl FEATURES='$features' OBJ=build/obj-abl OUT=build/menu/$soc || { echo \"ERROR: the program didn't build for $soc.\"; exit 1; }
 build $soc /openabl/build/menu/$soc/openabl-menu.efi $SIGN$quoted || exit 1
 "

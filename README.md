@@ -176,10 +176,10 @@ chipset takes about ten minutes; later builds only recompile what changed.
 
 To build only the menu program (`build/menu/openabl-menu.efi`) with your own
 clang and lld-link, fetch the sources with `Scripts/fetch.sh` and run make.
-`FEATURES` selects the options (see the Makefile):
+`FEATURES` adds chip-specific options (see the Makefile):
 
 ```bash
-make FEATURES=standard-boot,card-logo
+make FEATURES=park-display
 ```
 
 **Languages:** the menu's strings live in `Ui/Lang/`, one file per language

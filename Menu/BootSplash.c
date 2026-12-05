@@ -6,8 +6,7 @@
 /**
   BootSplash - draws over the firmware's logo as soon as the boot starts.
 
-  With OABL_CARD_LOGO, a picture or animation from the card is shown if
-  there is one. Otherwise the OpenABL wordmark is drawn.
+  A picture or animation from the card is shown if there is one. Otherwise the OpenABL wordmark is drawn.
 */
 
 #include "Menu/Menu.h"
@@ -69,7 +68,6 @@ SplashFree (IN OUT SPLASH_STATE *Splash)
   Splash->Px = Splash->Scratch = NULL;
 }
 
-#ifdef OABL_CARD_LOGO
 // A splash frame with 0x00RRGGBB pixels.
 typedef struct _SPLASH_FRAME {
   UINTN   W, H;
@@ -363,7 +361,6 @@ MenuAnimFinish (VOID)
   gBS->RestoreTPL (Old);
   AnimStop ();
 }
-#endif
 
 // Opens the panel and a canvas the size of the upright screen, turned as
 // the menu would be. Size gets the panel's size and turn, for the log.
@@ -439,7 +436,6 @@ MenuBootSplash (
   }
   LogicalW = (UINT32)Splash.Canvas.W;
   LogicalH = (UINT32)Splash.Canvas.H;
-#ifdef OABL_CARD_LOGO
   {
     SPLASH_FRAME *Frames;
     UINTN         Count;
@@ -469,7 +465,6 @@ MenuBootSplash (
       return;
     }
   }
-#endif
   FillRect (
     &Splash.Canvas, 0, 0, Splash.Canvas.W, Splash.Canvas.H, 0x000000, 255
   );
@@ -563,10 +558,8 @@ MenuUpdateScreen (
   float        Em;
   float        Y;
 
-#ifdef OABL_CARD_LOGO
   // Nothing should draw over this screen.
   AnimStop ();
-#endif
   // Keep the installing screen up long enough to read.
   if (Reason != MENU_UPDATE_INSTALLING && mInstallingShownMs) {
     UINT64 Shown = ClockNowMs () - mInstallingShownMs;
