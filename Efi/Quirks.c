@@ -31,9 +31,6 @@
 #include "Efi/Uninstall.h"
 #include "Efi/UsbHost.h"
 
-#ifdef OABL_SYSFONT
-#include "Efi/SysFont.h"
-#endif
 
 // ChipInfo ids (GetChipId). The SM8250's XBL needs the GPT and FAT quirks.
 #define SM8250 356u

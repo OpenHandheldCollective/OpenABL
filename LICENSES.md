@@ -25,7 +25,6 @@ GPL-3.0-or-later, with two differences:
 
 | Where | What | Licence | Copyright |
 |---|---|---|---|
-| `Core/SysFontGlyphs.c` | 8x19 glyphs from edk2 GraphicsConsoleDxe (`LaffStd.c`) | BSD-2-Clause-Patent | Copyright (c) 2006 - 2008, Intel Corporation |
 | `Efi/Abl.c` | 5x12 font (`font5x12.h`) | BSD-2-Clause | Copyright (C) 2008 The Android Open Source Project |
 | `Gfx/Icons.c` | icon designs after Tabler Icons | MIT | Copyright (c) Paweł Kuna |
 | `Gfx/Raster.c` | rasteriser ported from font-rs and ab_glyph_rasterizer | Apache-2.0 | Copyright 2015 Google Inc.; Copyright (C) 2020 Alex Butler |

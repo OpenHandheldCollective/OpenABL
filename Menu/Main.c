@@ -30,9 +30,6 @@
 #include "Efi/Files.h"
 #include "Core/FwUpdate.h"
 #include "Efi/FwUpdate.h"
-#ifdef OABL_SYSFONT
-#include "Efi/SysFont.h"
-#endif
 #ifdef OABL_STANDARD_BOOT
 #include "Boot/Bli.h"
 #include "Boot/Booter.h"
@@ -647,11 +644,6 @@ FastbootPath (
     return Status;
   }
   gFastbootUp = TRUE;
-#ifdef OABL_SYSFONT
-  // Qualcomm's fastboot screens need XBL's scaled system fonts. Provide
-  // them where XBL has none (SM8750).
-  SysFontEnsure (MenuHostLogFn);
-#endif
   for (;;) {
     MENU_END End;
 

@@ -34,7 +34,7 @@ usage() {
 # doesn't), whether to bundle edk2's USB host stack (where XBL has none),
 # extra ABL make parameters, and extra program features.
 chipset() {
-  SIGN=-v7 PVMFW=true KERNEL_PROTOCOL=1 BUNDLED_USB=0 ABL_EXTRA="" OWN="" OWN_FULL=""
+  SIGN=-v7 PVMFW=true KERNEL_PROTOCOL=1 BUNDLED_USB=0 ABL_EXTRA="" OWN=""
   case $1 in
     sdm845) SIGN=-v5 PVMFW=false KERNEL_PROTOCOL=0 OWN=loader-quirks ;;
     sm4450) OWN=sdcc-sm4450 ;;
@@ -44,7 +44,7 @@ chipset() {
     sm8475) PVMFW=false ;;
     sm8550) ;;
     sm8650) OWN=park-display ;;
-    sm8750) OWN=park-display OWN_FULL=sysfont ;;
+    sm8750) OWN=park-display ;;
     sm8250) SIGN=-v6 PVMFW=false ;;
     *) echo "unknown chipset $1" >&2; usage ;;
   esac
@@ -116,7 +116,7 @@ export ABL_CLEAN=$CLEAN
 for soc in "${ASKED[@]}"; do
   chipset "$soc"
   features=""
-  [ "$STANDARD_BOOT" = 1 ] && features="standard-boot,card-logo${OWN_FULL:+,$OWN_FULL}"
+  [ "$STANDARD_BOOT" = 1 ] && features="standard-boot,card-logo"
   for f in $OWN; do
     features="${features:+$features,}$f"
   done
