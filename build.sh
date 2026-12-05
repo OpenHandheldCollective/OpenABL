@@ -21,7 +21,7 @@ VERSION=$(cat VERSION)
 IMAGE=ghcr.io/tianocore/containers/fedora-40-dev:latest
 # The ABL tree's path in the container; its build cache stores this path.
 WORKSPACE=/workspaces/LinuxLoader
-CHIPSETS="sdm845 sm4450 sm6115 sm6450 sm7675 sm8250 sm8475 sm8550 sm8650 sm8750"
+CHIPSETS="q7790 sdm845 sm4450 sm6115 sm6450 sm7675 sm8250 sm8475 sm8550 sm8650 sm8750"
 
 usage() {
   echo "usage: ./build.sh <chipset...|all> [--clean]" >&2
@@ -36,6 +36,7 @@ usage() {
 chipset() {
   SIGN=-v7 PVMFW=true KERNEL_PROTOCOL=1 BUNDLED_USB=0 ABL_EXTRA="" OWN=""
   case $1 in
+    q7790) OWN=park-display ;;
     sdm845) SIGN=-v5 PVMFW=false KERNEL_PROTOCOL=0 OWN=loader-quirks ;;
     sm4450) OWN=sdcc-sm4450 ;;
     sm6115) SIGN=-v6 PVMFW=false BUNDLED_USB=1 ABL_EXTRA=TARGET_SOC_SM6115=1 OWN=loader-quirks ;;
