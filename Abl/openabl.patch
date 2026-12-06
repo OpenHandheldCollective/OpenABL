@@ -1751,7 +1751,18 @@ diff --git a/QcomModulePkg/Library/avb/VerifiedBoot.c b/QcomModulePkg/Library/av
 index 012a75d..e89e6e0 100644
 --- a/QcomModulePkg/Library/avb/VerifiedBoot.c
 +++ b/QcomModulePkg/Library/avb/VerifiedBoot.c
-@@ -1818,7 +1818,7 @@ out:
+@@ -161,7 +161,9 @@ AppendVBCommonCmdLine (BootInfo *Info)
+ {
+   EFI_STATUS Status = EFI_SUCCESS;
+ 
+-  if (Info->VbIntf->Revision >= QCOM_VERIFIEDBOOT_PROTOCOL_REVISION) {
++  /* OpenABL: from 0x10002, as the stock SDM845 and SM8250 ABLs do. Without
++   * the state, Android treats the device as locked. */
++  if (Info->VbIntf->Revision > QCOM_VERIFIEDBOOT_PROTOCOL_FIRST_REVISION) {
+     GUARD (AppendVBCmdLine (Info, VerifiedState));
+     GUARD (AppendVBCmdLine (Info, VbSn[Info->BootState].name));
+   }
+@@ -1818,7 +1820,7 @@ out:
    return Status;
  }
  
@@ -1760,7 +1771,7 @@ index 012a75d..e89e6e0 100644
  DisplayVerifiedBootScreen (BootInfo *Info)
  {
    EFI_STATUS Status = EFI_SUCCESS;
-@@ -2264,7 +2264,7 @@ get_ptn_name:
+@@ -2264,7 +2266,7 @@ get_ptn_name:
    }
  
    if (AVBVersion != AVB_LE) {
