@@ -26,7 +26,7 @@ STATIC CONST SOC_INFO mSocs[] = {
   {682, "Snapdragon G3 Gen 3", {"qcom,sm8650"}},
   {700, "Snapdragon G2 Gen 2", {"qcom,sm7675"}},
   {706, "Dragonwing Q8750", {"qcom,sm8750"}},
-  {732, "Dragonwing Q7790", {NULL}},
+  {732, "Dragonwing Q7790", {"qcom,eliza"}},
 };
 
 CONST SOC_INFO *
