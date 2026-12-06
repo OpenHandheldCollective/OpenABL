@@ -507,6 +507,50 @@ index a4fcba9..6dcf2d8 100644
  INT32 FdtGetPropLen (VOID *Fdt, INT32 Offset, CONST CHAR8 *Name);
  VOID FdtUpdateNodeOffsetInList (INT32 NodeOffset, INT32 DiffLen);
  INT32 FdtSetProp (VOID *Fdt, INT32 Offset, CONST CHAR8 *Name,
+diff --git a/QcomModulePkg/Library/BootLib/Board.c b/QcomModulePkg/Library/BootLib/Board.c
+index 05786ca..6804545 100644
+--- a/QcomModulePkg/Library/BootLib/Board.c
++++ b/QcomModulePkg/Library/BootLib/Board.c
+@@ -837,9 +837,38 @@ UINT32 BoardPlatformVersion (VOID)
+   return platform_board_info.PlatformInfo.version;
+ }
+ 
++#if defined (TARGET_SOC_SM6115)
++STATIC BOOLEAN
++PanelIsBm5460bb1 (VOID)
++{
++  STATIC INT8 Cached = -1;
++  CHAR8       Panel[256];
++  UINTN       Size = sizeof (Panel) - 1;
++
++  if (Cached < 0) {
++    Cached = 0;
++    if (gRT->GetVariable ((CHAR16 *)L"DisplayPanelConfiguration",
++                          &gQcomTokenSpaceGuid, NULL, &Size,
++                          Panel) == EFI_SUCCESS) {
++      Panel[MIN (Size, sizeof (Panel) - 1)] = '\0';
++      Cached = AsciiStrStr (Panel, "bm5460bb1") != NULL;
++    }
++  }
++  return Cached == 1;
++}
++#endif
++
+ UINT32 BoardPlatformSubType (VOID)
+ {
+-  return platform_board_info.PlatformInfo.subtype;
++  UINT32 SubType = platform_board_info.PlatformInfo.subtype;
++
++#if defined (TARGET_SOC_SM6115)
++  /* OpenABL: Set bit 7 if panel is bm5460bb1 */
++  if (PanelIsBm5460bb1 ()) {
++    SubType = (SubType & 0x7F) | 0x80;
++  }
++#endif
++  return SubType;
+ }
+ 
+ UINT32 BoardOEMVariantId (VOID)
 diff --git a/QcomModulePkg/Library/BootLib/BootLib.inf b/QcomModulePkg/Library/BootLib/BootLib.inf
 index 07eac0d..ec4aec1 100644
 --- a/QcomModulePkg/Library/BootLib/BootLib.inf
