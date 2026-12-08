@@ -363,13 +363,12 @@ TestFwUpdateCheck (VOID)
   CHECK (Check.Version == (1u << 16 | 3));
   New.Version = "1.5";
 
-  // Another chipset's build with the same MBN version.
+  // Another chipset's build with the same MBN version installs too.
   New.Chipset = "SM8650";
   MakeImage (&New, mStaged);
   In = Input ();
   FwUpdateCheck (&In, &Check);
-  CHECK (Check.Status == FW_UPDATE_ERROR_FORMAT);
-  CHECK (strstr (Check.Why, "built for SM8650, not SM8750") != NULL);
+  CHECK (Check.Status == FW_UPDATE_SUCCESS && !Check.AlreadyInstalled);
   New.Chipset = "SM8750";
 
   // Another MBN version, even with the same chipset name.

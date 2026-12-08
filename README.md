@@ -225,10 +225,9 @@ slot, so the image is only written if:
 
 - its SHA-256 matches the `.sha256`
 - its segment hashes check out and it fits in `abl`
-- it's for the same chipset as the installed ABL. Any version can be
-  installed, older ones too.
 - the ELF type, MBN version, software id and kind of signature match the
-  installed ABL
+  installed ABL. Any version or chipset's build can be installed, older
+  ones too.
 - the battery is charged enough to flash. `openabl-update` also wants
   30% (15% while charging) before it stages an image. On chips whose
   firmware can't read the battery (SM6115) that's the only check.

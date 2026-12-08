@@ -199,13 +199,7 @@ FwUpdateCheck (
     );
     return;
   }
-  if (!TextEqNoCase (TextOf (Out->New.Chipset), Out->Old.Chipset)) {
-    Refuse (
-      Out, FW_UPDATE_ERROR_FORMAT, "built for %s, not %s", Out->New.Chipset,
-      Out->Old.Chipset
-    );
-    return;
-  }
+  // Any chipset's build: only the MBN layout has to match.
   Differs = AblImageMismatch (&Out->Old, &Out->New);
   if (Differs) {
     Refuse (
