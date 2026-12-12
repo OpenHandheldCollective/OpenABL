@@ -953,7 +953,9 @@ InfoRows (
   OUT INFO_ROW  Out[6]
 )
 {
-  CHAR8 Number[12];
+  CHAR8  Number[12];
+  UINT16 Rotation;
+  UINT32 W, H;
 
   Out[0] = (INFO_ROW){.Icon = ICON_CPU, .Label = "SoC"};
   AsciiStrCopy (
@@ -975,13 +977,16 @@ InfoRows (
     Out[3].Value, sizeof (Out[3].Value),
     OrElse (A->Info.SdCard, gStrings->NotInserted)
   );
+  // The size as shown: a portrait panel turned 90 or 270 is landscape.
+  Rotation = AppDesiredRotation (A);
+  LogicalSize (A->PhysicalW, A->PhysicalH, Rotation, &W, &H);
   Out[4] = (INFO_ROW){.Icon = ICON_MONITOR, .Label = gStrings->InfoDisplay};
-  AsciiStrFromU64 (Out[4].Value, sizeof (Out[4].Value), A->PhysicalW);
+  AsciiStrFromU64 (Out[4].Value, sizeof (Out[4].Value), W);
   AsciiStrAppend (Out[4].Value, sizeof (Out[4].Value), " × ");
-  AsciiStrFromU64 (Number, sizeof (Number), A->PhysicalH);
+  AsciiStrFromU64 (Number, sizeof (Number), H);
   AsciiStrAppend (Out[4].Value, sizeof (Out[4].Value), Number);
   AsciiStrAppend (Out[4].Value, sizeof (Out[4].Value), ", ");
-  AsciiStrFromU64 (Number, sizeof (Number), AppDesiredRotation (A));
+  AsciiStrFromU64 (Number, sizeof (Number), Rotation);
   AsciiStrAppend (Out[4].Value, sizeof (Out[4].Value), Number);
   AsciiStrAppend (Out[4].Value, sizeof (Out[4].Value), "°");
   Out[5] = (INFO_ROW){.Icon = ICON_GAMEPAD, .Label = gStrings->InfoModel};
