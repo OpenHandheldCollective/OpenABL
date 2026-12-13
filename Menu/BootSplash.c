@@ -390,7 +390,7 @@ SplashOpen (
   // Rotate as the menu would: the model's rotation or the tall panel
   // default, plus the firmware's own rotation.
   if (Ctx->ModelRotation == ROTATION_NONE && PanelH > PanelW) {
-    PanelRotation = 270;
+    PanelRotation = QcomPanelFlipped () ? 90 : 270;
   } else if (Ctx->Rotation == ROTATION_AUTO) {
     PanelRotation =
       (Ctx->ModelRotation == ROTATION_NONE ? 0 : Ctx->ModelRotation) % 360;

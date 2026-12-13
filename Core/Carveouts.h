@@ -46,6 +46,7 @@ extern CONST CARVEOUTS_TABLE gCarveoutsSm6115;
 // leaves these out of its memory map, so the bank reclaim alone would give
 // hypervisor, TZ and remote processor memory to the OS.
 extern CONST CARVEOUTS_TABLE gCarveoutsSdm845;
+extern CONST CARVEOUTS_TABLE gCarveoutsSm7675;
 
 // Returns the table for a ChipInfo chip id, or by Name if the id isn't
 // known. NULL means reclaim from the banks alone.

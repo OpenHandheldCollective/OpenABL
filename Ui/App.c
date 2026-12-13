@@ -157,7 +157,7 @@ AppDesiredRotation (IN CONST APP *A)
     return SettingsEffectiveRotation (Settings);
   }
   if (Settings->ModelRotation == ROTATION_NONE && A->PhysicalH > A->PhysicalW) {
-    Panel = 270;
+    Panel = A->PanelFlipped ? 90 : 270;
   } else {
     Panel = SettingsEffectiveRotation (Settings);
   }

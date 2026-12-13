@@ -1442,6 +1442,7 @@ RunMenu (
   }
   FillEntries (&M, &mApp);
   AppSetPhysicalSize (&mApp, (UINT32)PanelW, (UINT32)PanelH);
+  mApp.PanelFlipped = QcomPanelFlipped ();
   if (QcomFirmwarePanelRotation (PanelW, PanelH, &FirmwareRotation)) {
     AppSetFirmwareRotation (&mApp, FirmwareRotation);
     if (FirmwareRotation != 0) {

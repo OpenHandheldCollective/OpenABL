@@ -41,10 +41,8 @@
 // Snapdragon G2 Gen 1 (TG4070).
 #define SM6450 634u
 #endif
-#ifdef OABL_SDCC_SM7675
 // Snapdragon G2 Gen 2 (RP G2).
 #define SM7675_G2 700u
-#endif
 
 // Event group on which XBL's SdccDxe re-detects the SD card.
 STATIC EFI_GUID mDetectSdCard = {
@@ -1335,7 +1333,8 @@ QuirksSdccUhs (
   BOOLEAN     Detected;
 #if defined(OABL_SDCC_SM4450) || defined(OABL_SDCC_SM6450) ||                  \
   defined(OABL_SDCC_SM7675)
-  UINT64 Base = 0;
+  UINT64  Base  = 0;
+  BOOLEAN RgDds = Chip == SM7675_G2 && QcomPanelIsNv3051f ();
 #endif
 
   if (Sites.Count > MAX_SITES) {
@@ -1410,7 +1409,7 @@ QuirksSdccUhs (
         Match = TRUE;
       }
     }
-    if (Match) {
+    if (Match && !RgDds) {
       Base = SdccBuild (&mSdccBuilds[Build], Log);
       break;
     }
@@ -1423,7 +1422,7 @@ QuirksSdccUhs (
     SdSlotReport (mSdccSite, "before", Log);
   }
 #ifdef OABL_SDCC_SM7675
-  Pulled = Chip == SM7675_G2 && SdCmdPullup (Log);
+  Pulled = Chip == SM7675_G2 && !RgDds && SdCmdPullup (Log);
 #endif
   Detected = Patched > 0 || Longer > 0 || Pulled;
   if (Detected) {

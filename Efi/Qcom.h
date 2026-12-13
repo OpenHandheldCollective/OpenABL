@@ -107,6 +107,14 @@ QcomCardsFree (IN OUT QCOM_CARDS *Cards);
 CHAR8 *
 QcomDisplayPanelConfig (VOID);
 
+// TRUE if the panel's portrait default is 90 degrees clockwise (normally 270).
+BOOLEAN
+QcomPanelFlipped (VOID);
+
+// Matches XBL's exact primary NV3051F 720p video panel configuration.
+BOOLEAN
+QcomPanelIsNv3051f (VOID);
+
 // DRAM banks as (base, available length).
 typedef struct _QCOM_BANKS OABL_VEC (CARVEOUTS_REGION) QCOM_BANKS;
 

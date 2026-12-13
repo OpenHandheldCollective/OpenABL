@@ -267,8 +267,9 @@ typedef struct _APP {
   SCHEME        Scheme;
   CONST CHAR8  *Version;
   // The panel's size in pixels, before any rotation.
-  UINT32 PhysicalW, PhysicalH;
-  UINT16 FirmwareRotation;
+  UINT32  PhysicalW, PhysicalH;
+  UINT16  FirmwareRotation;
+  BOOLEAN PanelFlipped;
 
   SCREEN     Screen;
   CONFIRM    Confirm;
@@ -514,8 +515,7 @@ AppNotify (
 );
 
 // Returns the rotation to present with, in degrees clockwise. With Auto and
-// no model, a portrait framebuffer gets 270. Handhelds usually mount
-// portrait panels sideways, and 270 is the common case (Pocket Max, RP5).
+// no model rotation, uses the fallback for portrait panels.
 UINT16
 AppDesiredRotation (IN CONST APP *A);
 
