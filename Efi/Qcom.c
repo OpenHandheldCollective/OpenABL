@@ -286,6 +286,41 @@ QcomDisplayPanelConfig (VOID)
   return Out;
 }
 
+STATIC CONST CHAR8 mNv3051fPanel[] =
+  "msm_drm.dsi_display0=qcom,mdss_dsi_nv3051f_720p_video:";
+
+STATIC CONST CHAR8 *CONST mFlippedPanels[] = {
+  mNv3051fPanel,
+};
+
+BOOLEAN
+QcomPanelFlipped (VOID)
+{
+  CHAR8  *Panel   = QcomDisplayPanelConfig ();
+  BOOLEAN Flipped = FALSE;
+
+  for (UINTN Index = 0;
+       Index < sizeof (mFlippedPanels) / sizeof (*mFlippedPanels); Index++) {
+    Flipped |= TextContains (TextOf (Panel), mFlippedPanels[Index]);
+  }
+  FreePool (Panel);
+  return Flipped;
+}
+
+BOOLEAN
+QcomPanelIsNv3051f (VOID)
+{
+  STATIC BOOLEAN Match;
+
+  if (!Match) {
+    CHAR8 *Panel = QcomDisplayPanelConfig ();
+
+    Match = TextEqStr (TextOf (Panel), mNv3051fPanel);
+    FreePool (Panel);
+  }
+  return Match;
+}
+
 BOOLEAN
 QcomRamBanks (OUT QCOM_BANKS *Out)
 {

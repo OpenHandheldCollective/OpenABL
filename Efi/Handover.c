@@ -352,13 +352,16 @@ STATIC CONST CARVEOUTS_TABLE *
 ChipCarveouts (VOID)
 {
   QCOM_CHIP Chip;
+  UINT32    Id;
 
   if (!QcomChip (&Chip)) {
     return NULL;
   }
-  return CarveoutsForChip (
-    Chip.Id.Status == EFI_SUCCESS ? Chip.Id.Value : 0, Chip.Name
-  );
+  Id = Chip.Id.Status == EFI_SUCCESS ? Chip.Id.Value : 0;
+  if (Id == 700 && QcomPanelIsNv3051f ()) {
+    return &gCarveoutsSm7675;
+  }
+  return CarveoutsForChip (Id, Chip.Name);
 }
 
 // Marks the free memory in the carveouts as reserved. Linux keeps out of
@@ -853,8 +856,7 @@ Reclaim (IN LOG_SINK Log)
   DXE_GCD_MAP            Gcd   = {0};
   CARVEOUTS_SPANS        Spans = {0};
   CARVEOUTS_REGION       Display;
-  CONST CARVEOUTS_TABLE *Table = NULL;
-  QCOM_CHIP              Chip;
+  CONST CARVEOUTS_TABLE *Table;
   BOOLEAN                HaveBanks = QcomRamBanks (&Banks);
   BOOLEAN                HaveGcd   = DxeMemorySpaceMap (&Gcd);
   BOOLEAN                HaveDisplay;
@@ -872,11 +874,7 @@ Reclaim (IN LOG_SINK Log)
       (UINT64)Display.Base, (UINT64)Display.Len
     );
   }
-  if (QcomChip (&Chip)) {
-    Table = CarveoutsForChip (
-      Chip.Id.Status == EFI_SUCCESS ? Chip.Id.Value : 0, Chip.Name
-    );
-  }
+  Table = ChipCarveouts ();
   if (Table) {
     LogPrint (
       Log, "handover: reclaim by the SoC carveout table (%llu no-map regions)",
