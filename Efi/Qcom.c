@@ -286,6 +286,18 @@ QcomDisplayPanelConfig (VOID)
   return Out;
 }
 
+UINT16
+QcomPortraitPanelRotation (VOID)
+{
+  CHAR8  *Config   = QcomDisplayPanelConfig ();
+  UINT16  Rotation = PanelPortraitRotation (Config);
+
+  if (Config) {
+    FreePool (Config);
+  }
+  return Rotation;
+}
+
 BOOLEAN
 QcomRamBanks (OUT QCOM_BANKS *Out)
 {

@@ -107,6 +107,11 @@ QcomCardsFree (IN OUT QCOM_CARDS *Cards);
 CHAR8 *
 QcomDisplayPanelConfig (VOID);
 
+// Returns how far a portrait panel is turned for a landscape menu: 90 for the
+// panels PanelPortraitRotation lists, else 270.
+UINT16
+QcomPortraitPanelRotation (VOID);
+
 // DRAM banks as (base, available length).
 typedef struct _QCOM_BANKS OABL_VEC (CARVEOUTS_REGION) QCOM_BANKS;
 

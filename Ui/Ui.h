@@ -268,6 +268,8 @@ typedef struct _APP {
   // The panel's size in pixels, before any rotation.
   UINT32 PhysicalW, PhysicalH;
   UINT16 FirmwareRotation;
+  // How far a portrait panel is turned for a landscape menu, 270 unless set.
+  UINT16 PortraitRotation;
 
   SCREEN     Screen;
   CONFIRM    Confirm;
@@ -412,6 +414,13 @@ AppSetPhysicalSize (
 // panel out upside down). Auto adds it to the devicetree's rotation.
 VOID
 AppSetFirmwareRotation (
+  IN OUT APP *A,
+  IN UINT16   Degrees
+);
+
+// Sets how far a portrait panel is turned when no model rotation is known.
+VOID
+AppSetPortraitRotation (
   IN OUT APP *A,
   IN UINT16   Degrees
 );

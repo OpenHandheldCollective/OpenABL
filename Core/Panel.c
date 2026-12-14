@@ -135,6 +135,30 @@ PanelXmlFirmwareRotation (
   return Seen;
 }
 
+// Portrait panels mounted the opposite way, turned 90 degrees, not 270.
+// Each is matched anywhere in DisplayPanelConfiguration. Add new panels
+// here.
+STATIC CONST CHAR8 *CONST mPortraitPanelsTurned90[] = {
+  "innolux_td4328_1080p",
+  "nv3051f_720p",
+};
+
+UINT16
+PanelPortraitRotation (IN CONST CHAR8 *Config OPTIONAL)
+{
+  if (!Config) {
+    return 270;
+  }
+  for (UINTN Index = 0;
+       Index < sizeof (mPortraitPanelsTurned90) / sizeof (*mPortraitPanelsTurned90);
+       Index++) {
+    if (TextContains (TextOf (Config), mPortraitPanelsTurned90[Index])) {
+      return 90;
+    }
+  }
+  return 270;
+}
+
 BOOLEAN
 PanelXmlNameAt (
   IN CONST OABL_BYTES *Xmls,

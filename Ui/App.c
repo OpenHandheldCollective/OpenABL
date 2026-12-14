@@ -56,17 +56,18 @@ AppInit (
 )
 {
   ZeroMem (A, sizeof (*A));
-  A->Settings   = *Settings;
-  A->Caps       = *Caps;
-  A->Info       = *Info;
-  A->Scheme     = Scheme;
-  A->Version    = Version;
-  A->Screen     = SCREEN_MENU;
-  A->FocusItem  = ITEM_START;
-  A->LinesTitle = "";
-  A->LinesFrom  = ITEM_DEVICE_INFO;
-  A->Booting    = -1;
-  A->Dirty      = TRUE;
+  A->Settings     = *Settings;
+  A->Caps         = *Caps;
+  A->Info         = *Info;
+  A->Scheme       = Scheme;
+  A->Version      = Version;
+  A->Screen       = SCREEN_MENU;
+  A->FocusItem    = ITEM_START;
+  A->LinesTitle   = "";
+  A->LinesFrom    = ITEM_DEVICE_INFO;
+  A->Booting      = -1;
+  A->PortraitRotation = 270;
+  A->Dirty        = TRUE;
   LangSet (Settings->Language);
 }
 
@@ -130,6 +131,16 @@ AppSetFirmwareRotation (
 }
 
 VOID
+AppSetPortraitRotation (
+  IN OUT APP *A,
+  IN UINT16   Degrees
+)
+{
+  A->PortraitRotation = Degrees % 360;
+  A->Dirty        = TRUE;
+}
+
+VOID
 AppSetEntries (
   IN OUT APP          *A,
   IN CONST ENTRY_VIEW *Entries,
@@ -157,7 +168,7 @@ AppDesiredRotation (IN CONST APP *A)
     return SettingsEffectiveRotation (Settings);
   }
   if (Settings->ModelRotation == ROTATION_NONE && A->PhysicalH > A->PhysicalW) {
-    Panel = 270;
+    Panel = A->PortraitRotation;
   } else {
     Panel = SettingsEffectiveRotation (Settings);
   }

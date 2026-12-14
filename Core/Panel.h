@@ -50,6 +50,15 @@ PanelXmlNameAt (
   OUT OABL_TEXT       *Name
 );
 
+// A portrait panel is turned 270 degrees for a landscape menu. Portrait
+// panels mounted the opposite way are listed in Panel.c and turned 90
+// instead.
+
+// Returns 90 if Config, XBL's DisplayPanelConfiguration, names a portrait
+// panel mounted the opposite way, else 270. Config may be NULL.
+UINT16
+PanelPortraitRotation (IN CONST CHAR8 *Config OPTIONAL);
+
 // PMIC lines are turned off with SPMI writes, TLMM lines through XBL's TLMM
 // protocol.
 typedef enum {
