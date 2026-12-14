@@ -531,9 +531,6 @@ AppEntryDetail (
   case ENTRY_KIND_UKI:
     Kind = gStrings->EntryUki;
     break;
-  case ENTRY_KIND_EXTLINUX:
-    Kind = "extlinux.conf";
-    break;
   case ENTRY_KIND_DEFAULT_FILE:
     Kind = gStrings->DefaultFile;
     break;

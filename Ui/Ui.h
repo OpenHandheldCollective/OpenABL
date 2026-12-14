@@ -228,7 +228,6 @@ typedef struct _MODEL {
 typedef enum {
   ENTRY_KIND_BLS,
   ENTRY_KIND_UKI,
-  ENTRY_KIND_EXTLINUX,
   ENTRY_KIND_DEFAULT_FILE,
 } ENTRY_KIND;
 

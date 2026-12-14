@@ -13,7 +13,6 @@
 #include "Base/Print.h"
 #include "Core/Bls.h"
 #include "Core/EfiData.h"
-#include "Core/Extlinux.h"
 #include "Core/Pe.h"
 #include "Base/Buffer.h"
 #include "Efi/Files.h"
@@ -229,60 +228,6 @@ UkiEntries (
   FilesEntriesFree (&List);
 }
 
-// Reads an extlinux INCLUDE file from the filesystem in Context.
-STATIC CHAR8 *
-ReadInclude (
-  IN OABL_TEXT IncludePath,
-  OUT UINTN   *Length,
-  IN VOID     *Context
-)
-{
-  EFI_HANDLE Fs   = *(EFI_HANDLE *)Context;
-  CHAR8     *Path = BootEntryUefiPath (IncludePath);
-  CHAR8     *Text;
-
-  if (!Path) {
-    return NULL;
-  }
-  Text = FilesReadText (Fs, Path, TEXT_LIMIT);
-  FreePool (Path);
-  if (Text) {
-    *Length = AsciiStrLen (Text);
-  }
-  return Text;
-}
-
-// Adds the labels of the first extlinux.conf found in gExtlinuxPaths.
-STATIC VOID
-ExtlinuxEntries (
-  IN EFI_HANDLE           Fs,
-  IN OUT BOOT_ENTRY_LIST *Out
-)
-{
-  for (UINTN Index = 0;
-       Index < sizeof (gExtlinuxPaths) / sizeof (*gExtlinuxPaths); Index++) {
-    CONST CHAR8    *Conf = gExtlinuxPaths[Index];
-    EXTLINUX_CONFIG Config;
-    BOOT_ENTRY_LIST Entries = {0};
-    CHAR8          *Text    = FilesReadText (Fs, Conf, TEXT_LIMIT);
-
-    if (!Text) {
-      continue;
-    }
-    if (ExtlinuxParse (TextOf (Text), ReadInclude, &Fs, &Config)) {
-      ExtlinuxConfigEntries (&Config, Conf, &Entries);
-      ExtlinuxConfigFree (&Config);
-    }
-    FreePool (Text);
-    SerialLog ("  %s: %zu label(s)", Conf, Entries.Count);
-    for (UINTN Index2 = 0; Index2 < Entries.Count; Index2++) {
-      PushEntry (Out, &Entries.Items[Index2]);
-    }
-    VecFree (&Entries);
-    return;
-  }
-}
-
 // Lists everything bootable on one filesystem, in boot order. Gets
 // loader.conf's default pattern, or NULL.
 STATIC VOID
@@ -313,7 +258,6 @@ Scan (
     Out->Items[0] = Entry;
   }
   FreePool (Conf);
-  ExtlinuxEntries (Fs, Out);
 }
 
 STATIC BOOLEAN
@@ -472,13 +416,6 @@ RefEntry (
 }
 
 STATIC BOOLEAN
-IsBls (IN CONST BOOT_ENTRY *Entry)
-{
-  return Entry->Source == BOOT_ENTRY_SOURCE_TYPE1 ||
-         Entry->Source == BOOT_ENTRY_SOURCE_UKI;
-}
-
-STATIC BOOLEAN
 RefLess (
   IN CONST VOID *A,
   IN CONST VOID *B,
@@ -515,9 +452,7 @@ BootEntriesDiskOrder (
       Pattern = V->LoaderDefault;
     }
     for (UINTN Entry = 0; Entry < V->Entries.Count; Entry++) {
-      if (IsBls (&V->Entries.Items[Entry])) {
-        VecPush (Out, (BOOT_ENTRIES_REF){.Volume = Volume, .Entry = Entry});
-      }
+      VecPush (Out, (BOOT_ENTRIES_REF){.Volume = Volume, .Entry = Entry});
     }
   }
   Ranked = Out->Count - Start;
@@ -546,18 +481,5 @@ BootEntriesDiskOrder (
       Out->Items[Start + Index] = Out->Items[Start + Index - 1];
     }
     Out->Items[Start] = Ref;
-  }
-  // Then each partition's other entries, such as extlinux labels.
-  for (UINTN Volume = Disk; Volume < Count; Volume++) {
-    CONST BOOT_ENTRIES_VOLUME *V = &Volumes[Volume];
-
-    if (!BootEntriesSameDisk (Volumes, Disk, Volume)) {
-      continue;
-    }
-    for (UINTN Entry = 0; Entry < V->Entries.Count; Entry++) {
-      if (!IsBls (&V->Entries.Items[Entry])) {
-        VecPush (Out, (BOOT_ENTRIES_REF){.Volume = Volume, .Entry = Entry});
-      }
-    }
   }
 }

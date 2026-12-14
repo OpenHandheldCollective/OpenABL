@@ -7,9 +7,9 @@
   BootEntries - finds what each filesystem offers to boot.
 
   Every FAT filesystem is searched for Boot Loader Specification entries and
-  UKIs (sorted as systemd-boot sorts them), extlinux.conf labels, and the
-  default file \EFI\BOOT\BOOTAA64.EFI. Removable media come first, so an SD
-  card or USB drive overrides internal storage.
+  UKIs (sorted as systemd-boot sorts them), and for the default file
+  \EFI\BOOT\BOOTAA64.EFI. Removable media come first, so an SD card or USB
+  drive overrides internal storage.
 */
 
 #ifndef __BOOT_BOOT_ENTRIES_H__
@@ -104,9 +104,9 @@ BootEntriesDiskStart (
 
 // Appends the entries of the disk that starts at drive Disk, in boot order:
 // the Type #1 entries and UKIs of all its partitions ranked together, the
-// default first (by the first loader.conf on the disk that names one), then
-// each partition's other entries. So A/B entries on separate partitions
-// boot as one list, as systemd-boot sees them.
+// default first (by the first loader.conf on the disk that names one). So
+// A/B entries on separate partitions boot as one list, as systemd-boot sees
+// them.
 VOID
 BootEntriesDiskOrder (
   IN CONST BOOT_ENTRIES_VOLUME *Volumes,

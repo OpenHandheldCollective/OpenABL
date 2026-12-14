@@ -14,15 +14,7 @@
 CONST CHAR8 *
 BootEntrySourceDebug (IN BOOT_ENTRY_SOURCE Source)
 {
-  switch (Source) {
-  case BOOT_ENTRY_SOURCE_TYPE1:
-    return "Type1";
-  case BOOT_ENTRY_SOURCE_UKI:
-    return "Uki";
-  case BOOT_ENTRY_SOURCE_EXTLINUX:
-    break;
-  }
-  return "Extlinux";
+  return Source == BOOT_ENTRY_SOURCE_UKI ? "Uki" : "Type1";
 }
 
 VOID
@@ -41,7 +33,6 @@ BootEntryActionFree (IN OUT BOOT_ENTRY_ACTION *Action)
   BootEntryStringsFree (&Action->Initrds);
   FreePool (Action->Cmdline);
   BootEntryStringsFree (&Action->Overlays);
-  FreePool (Action->FdtDir);
   FreePool (Action->Path);
   FreePool (Action->Options);
   FreePool (Action->Devicetree);
@@ -121,7 +112,6 @@ BootEntryClone (
        CloneStrings (&To->Initrds, &From->Initrds) &&
        CloneStr (&To->Cmdline, From->Cmdline) &&
        CloneStrings (&To->Overlays, &From->Overlays) &&
-       CloneStr (&To->FdtDir, From->FdtDir) &&
        CloneStr (&To->Path, From->Path) &&
        CloneStr (&To->Options, From->Options) &&
        CloneStr (&To->Devicetree, From->Devicetree);
@@ -135,13 +125,6 @@ BOOLEAN
 BootEntryIsBad (IN CONST BOOT_ENTRY *Entry)
 {
   return Entry->HasCounter && Entry->Counter.Left == 0;
-}
-
-BOOLEAN
-BootEntryIsBls (IN CONST BOOT_ENTRY *Entry)
-{
-  return Entry->Source == BOOT_ENTRY_SOURCE_TYPE1 ||
-         Entry->Source == BOOT_ENTRY_SOURCE_UKI;
 }
 
 CHAR8 *
@@ -237,28 +220,6 @@ BootEntryKeyValue (
   }
   *Key   = Line;
   *Value = TextSub (Line, Line.Len, Line.Len);
-}
-
-BOOLEAN
-BootEntryFirstWord (
-  IN OABL_TEXT   Text,
-  OUT OABL_TEXT *Word
-)
-{
-  UINTN End = 0;
-
-  while (Text.Len && IsAsciiSpace (*Text.Ptr)) {
-    Text.Ptr++;
-    Text.Len--;
-  }
-  if (!Text.Len) {
-    return FALSE;
-  }
-  while (End < Text.Len && !IsAsciiSpace (Text.Ptr[End])) {
-    End++;
-  }
-  *Word = TextSub (Text, 0, End);
-  return TRUE;
 }
 
 BOOLEAN

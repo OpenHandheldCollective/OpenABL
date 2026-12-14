@@ -453,15 +453,7 @@ STATIC CHAR8                mEntryIds[MAX_ENTRIES][256];
 STATIC ENTRY_KIND
 EntryKind (IN BOOT_ENTRY_SOURCE Source)
 {
-  switch (Source) {
-  case BOOT_ENTRY_SOURCE_TYPE1:
-    return ENTRY_KIND_BLS;
-  case BOOT_ENTRY_SOURCE_UKI:
-    return ENTRY_KIND_UKI;
-  case BOOT_ENTRY_SOURCE_EXTLINUX:
-    break;
-  }
-  return ENTRY_KIND_EXTLINUX;
+  return Source == BOOT_ENTRY_SOURCE_UKI ? ENTRY_KIND_UKI : ENTRY_KIND_BLS;
 }
 
 // Adds a row for drive Volume of mVolumes, if there is room.

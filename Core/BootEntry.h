@@ -7,8 +7,8 @@
   BootEntry - a boot entry the loader can start by itself.
 
   Boot Loader Specification entries (Type #1 files and Type #2 Unified Kernel
-  Images) and extlinux.conf labels all become a BOOT_ENTRY. An entry owns its
-  strings; optional ones are NULL.
+  Images) become a BOOT_ENTRY. An entry owns its strings; optional ones are
+  NULL.
 */
 
 #ifndef __CORE_BOOT_ENTRY_H__
@@ -22,7 +22,6 @@
 typedef enum {
   BOOT_ENTRY_SOURCE_TYPE1,
   BOOT_ENTRY_SOURCE_UKI,
-  BOOT_ENTRY_SOURCE_EXTLINUX,
 } BOOT_ENTRY_SOURCE;
 
 // Name of the source for the log.
@@ -61,8 +60,6 @@ typedef struct _BOOT_ENTRY_ACTION {
   // Never NULL.
   CHAR8             *Cmdline;
   BOOT_ENTRY_STRINGS Overlays;
-  // extlinux FDTDIR: where to look for the selected model's devicetree.
-  CHAR8 *FdtDir;
   // Efi
   CHAR8 *Path;
   CHAR8 *Options;
@@ -72,7 +69,7 @@ typedef struct _BOOT_ENTRY_ACTION {
 
 typedef struct _BOOT_ENTRY {
   // Boot Loader Specification id: the file name without its boot counter
-  // (debian-6.12.conf, fedora.efi), or extlinux:<label>.
+  // (debian-6.12.conf, fedora.efi).
   CHAR8            *Id;
   CHAR8            *Title;
   CHAR8            *Version;
@@ -108,10 +105,6 @@ BootEntryClone (
 BOOLEAN
 BootEntryIsBad (IN CONST BOOT_ENTRY *Entry);
 
-// Returns TRUE for Type #1 and Type #2 entries, those in LoaderEntries.
-BOOLEAN
-BootEntryIsBls (IN CONST BOOT_ENTRY *Entry);
-
 // Turns a specification path (/vmlinuz, EFI/Linux/a.efi) into a UEFI path
 // from the filesystem root (\vmlinuz).
 CHAR8 *
@@ -143,14 +136,6 @@ BootEntryKeyValue (
   OUT OABL_TEXT *Value
 );
 
-BOOLEAN
-BootEntryFirstWord (
-  IN OABL_TEXT   Text,
-  OUT OABL_TEXT *Word
-);
-
-// Appends the non-empty pieces of Text, split where IsSeparator is TRUE.
-// On failure, pieces already added stay in List.
 BOOLEAN
 BootEntryPushWords (
   IN OUT BOOT_ENTRY_STRINGS *List,
