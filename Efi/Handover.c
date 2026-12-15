@@ -939,6 +939,7 @@ STATIC CONST struct {
   {"MPSS EFS", EfiBootServicesData, FALSE, FALSE},
   {"Log Buffer", EfiBootServicesData, TRUE, FALSE},
   {"XBL Ramdump", EfiBootServicesData, TRUE, FALSE},
+  {"MLVM", EfiBootServicesData, FALSE, TRUE},
   // SM8650 and up. Runtime services may still use parts of UEFI_FD and
   // FV_Region.
   {"Log_Buffer", EfiBootServicesData, TRUE, FALSE},
