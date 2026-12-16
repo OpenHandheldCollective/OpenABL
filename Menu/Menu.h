@@ -7,8 +7,8 @@
   Menu - declarations shared by the OpenABL menu.
 
   Main.c is the entry point and runs the boot, Menu.c is the menu itself,
-  and BootSplash.c draws the boot splash. The settings are read and saved
-  in Core/Settings.
+  and UpdateScreen.c draws the firmware update screens. The settings are
+  read and saved in Core/Settings.
 */
 
 #ifndef __MENU_MENU_H__
@@ -120,10 +120,8 @@ typedef struct _MENU_BOOT_CONTEXT {
   CHAR8   Model[SETTINGS_MAX_MODEL_LEN + 1];
   BOOLEAN DevMode;
   BOOLEAN VmEnabled;
-  // Display preferences, for the splash's orientation.
+  // Display preferences, for the update screen's orientation.
   UINT16 Rotation, ModelRotation;
-  // Draw the splash, or keep the manufacturer's logo.
-  BOOLEAN CustomLogo;
   // The menu's language, for the firmware update screen.
   UINT8 Language;
   // The ABL's version, or the program's without one.
@@ -136,13 +134,6 @@ MenuBootVolumes (
   IN CONST MENU_BOOT_CONTEXT *Ctx,
   OUT EFI_HANDLE            **Volumes,
   OUT UINTN                  *Count
-);
-
-// Draws the boot splash over the firmware's logo.
-VOID
-MenuBootSplash (
-  IN CONST MENU_HOST         *Host,
-  IN CONST MENU_BOOT_CONTEXT *Ctx
 );
 
 typedef enum {
@@ -169,12 +160,5 @@ MenuUpdateScreen (
   IN CONST CHAR8             *Version,
   IN CONST CHAR8             *Why
 );
-
-// Shows the animation's last frame now, if it is still running, and stops
-// its timer. Call it before the boot returns: an ABL that loads a fresh
-// copy of us for each boot unloads it on return, which would leave the
-// timer pointing into a freed image.
-VOID
-MenuAnimFinish (VOID);
 
 #endif

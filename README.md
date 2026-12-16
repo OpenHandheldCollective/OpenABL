@@ -58,7 +58,6 @@ volume buttons*) and Power selects.
 | Boot source | Auto (internal storage first), Internal, SD card or USB. |
 | Off-mode charging | Shows the charger screen when plugged in while powered off. |
 | Display rotation | Auto (from the device model) or fixed at 0, 90, 180 or 270 degrees. |
-| Custom boot logo | Replaces the manufacturer's logo at boot with the pictures in a `\logo` folder (see below), or the OpenABL wordmark if there are none. Off by default. |
 | Device model | Selects the devicetree Linux boots with, from the `.dtb` files in `\boot\grub`, `\dtbs`, `\dtbs\qcom`, `\dtb` or `\dtb\qcom`, or the `.dtb` and `.dtbauto` sections of UKIs in `\EFI\Linux`, on the boot source's drives. A boot entry's own devicetree takes precedence. *Firmware default* uses the firmware's own. |
 | Developer options | Hidden until unlocked by selecting *Bootloader* in *Device info* seven times. Opens a list of developer switches, all off by default: *Live USB host* (start USB host without a restart, where supported), *Park display* and *Panel lines off* (switch the display, or also its backlight and supplies, off at hand-over), *Boot log on screen* (show the boot's steps on screen and leave them there when the image starts), *SD card diagnostics* (log the SD slot's state around the SD card fixes), and *Reset OpenABL settings*, which deletes every setting OpenABL saved in misc, the device model too, and restarts into the bootloader with the defaults, without asking. |
 | USB storage | Shares internal storage's userdata partition, or the whole SD card, with a computer over USB, as a drive, until a key is pressed. With both there, a list asks which. With the developer options on, the list also offers each LUN of internal storage, whole: writing to one can leave the device unable to boot. Fastboot is off meanwhile. Eject the drive on the computer before stopping; a key pressed before that only warns, and a second one stops anyway. When userdata holds a disk image with a 512-byte GPT, the computer sees 512-byte sectors and finds the image's partitions; otherwise it sees userdata's file system as it is. Windows can't read Linux's or Android's file systems and offers to format the drive, which would erase it. Shown when fastboot runs and userdata or an SD card is found. |
@@ -68,13 +67,6 @@ volume buttons*) and Power selects.
 | Power off | Shuts down. |
 
 Settings are stored in the last 4 KiB of the `misc` partition and kept across restarts.
-
-**Boot logo:** with *Custom boot logo* on, put uncompressed 24- or 32-bit
-BMP files in a `\logo` folder on a drive the boot source can use, such as the SD card's boot
-partition, oriented the way the device is held. A single BMP is shown
-centred on black. Several BMPs play once as an animation in name order, at
-10 frames per second or the rate given in a text file `\logo\fps` (1 to
-60), and the last frame stays on screen.
 
 ## Boot methods
 

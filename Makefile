@@ -8,9 +8,8 @@
 #
 #   make FEATURES=park-display
 #
-# Standard boot (UEFI boot manager, BLS entries, UKIs) and the boot logo
-# from the card are always built. FEATURES adds chip-specific parts (each
-# becomes an OABL_ define):
+# Standard boot (UEFI boot manager, BLS entries, UKIs) is always built.
+# FEATURES adds chip-specific parts (each becomes an OABL_ define):
 #   sdcc-sm4450       SD card fix for SM4450's XBL (also sdcc-sm6450,
 #                     sdcc-sm7675)
 #   loader-quirks     XBL workarounds needed by OS loaders (SDM845, SM6115)

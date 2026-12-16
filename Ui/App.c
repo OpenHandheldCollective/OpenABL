@@ -634,7 +634,6 @@ AppRows (
   }
   ADD_ITEM (ITEM_CHARGING);
   ADD_ITEM (ITEM_ROTATION);
-  ADD_ITEM (ITEM_CUSTOM_LOGO);
   if (SettingsModelVisible (Settings)) {
     ADD_ITEM (ITEM_MODEL);
   }
@@ -836,13 +835,6 @@ AppItemView (
     View->Label = gStrings->Rotation;
     RotationLabel (A, Value, Cap);
     break;
-  case ITEM_CUSTOM_LOGO:
-    View->Icon  = ICON_PHOTO;
-    View->Label = gStrings->CustomLogo;
-    AsciiStrCopy (
-      Value, Cap, Settings->CustomLogo ? gStrings->On : gStrings->Off
-    );
-    break;
   case ITEM_MODEL:
     View->Icon  = ICON_GAMEPAD;
     View->Label = gStrings->DeviceModel;
@@ -956,9 +948,6 @@ Activate (
     return Command (COMMAND_SAVE_SETTINGS, 0);
   case ITEM_ROTATION:
     SettingsNextRotation (Settings);
-    return Command (COMMAND_SAVE_SETTINGS, 0);
-  case ITEM_CUSTOM_LOGO:
-    Settings->CustomLogo = !Settings->CustomLogo;
     return Command (COMMAND_SAVE_SETTINGS, 0);
   case ITEM_MODEL:
     A->Screen = SCREEN_SCANNING;

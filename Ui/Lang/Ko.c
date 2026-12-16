@@ -41,7 +41,6 @@ CONST LANG_STRINGS gLangKo = {
   .On                        = "켜짐",
   .Off                       = "꺼짐",
   .Rotation                  = "화면 회전",
-  .CustomLogo                = "사용자 부팅 로고",
   .RotationAuto              = "자동 ({}°)",
   .DeviceModel               = "기기 모델",
   .NotSet                    = "선택 안 함",

@@ -399,12 +399,6 @@ Shape (
     LINE ({{8, 9}, {16, 9}});
     LINE ({{8, 13}, {14, 13}});
     break;
-  case ICON_PHOTO:
-    RoundRect (Pen, 3, 4, 18, 16, 3);
-    LINE ({{3.5f, 16}, {8, 11.5f}, {13, 16.5f}});
-    LINE ({{13, 15}, {15, 13}, {20.5f, 18.5f}});
-    Circle (Pen, 15, 8.5f, 1.25f);
-    break;
   case ICON_USB:
     LINE ({{12, 4}, {12, 21}});
     CLOSED ({{10, 5}, {12, 3}, {14, 5}});

@@ -41,7 +41,6 @@ CONST LANG_STRINGS gLangRu = {
   .On                    = "Вкл.",
   .Off                   = "Выкл.",
   .Rotation              = "Поворот экрана",
-  .CustomLogo            = "Свой логотип загрузки",
   .RotationAuto          = "Авто ({}°)",
   .DeviceModel           = "Модель устройства",
   .NotSet                = "Не выбрана",
