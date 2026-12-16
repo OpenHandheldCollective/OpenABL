@@ -41,7 +41,6 @@ CONST LANG_STRINGS gLangEs = {
   .On                = "Activado",
   .Off               = "Desactivado",
   .Rotation          = "Rotación de pantalla",
-  .CustomLogo        = "Logo de arranque personalizado",
   .RotationAuto      = "Auto ({}°)",
   .DeviceModel       = "Modelo de dispositivo",
   .NotSet            = "No configurado",

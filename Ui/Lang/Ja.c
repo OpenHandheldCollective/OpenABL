@@ -41,7 +41,6 @@ CONST LANG_STRINGS gLangJa = {
   .On                    = "オン",
   .Off                   = "オフ",
   .Rotation              = "画面の回転",
-  .CustomLogo            = "カスタム起動ロゴ",
   .RotationAuto          = "自動（{}°）",
   .DeviceModel           = "デバイスモデル",
   .NotSet                = "未設定",

@@ -41,7 +41,6 @@ CONST LANG_STRINGS gLangUk = {
   .On                = "Увімкнено",
   .Off               = "Вимкнено",
   .Rotation          = "Орієнтація екрана",
-  .CustomLogo        = "Власний логотип завантаження",
   .RotationAuto      = "Автоматично ({}°)",
   .DeviceModel       = "Модель пристрою",
   .NotSet            = "Не встановлено",

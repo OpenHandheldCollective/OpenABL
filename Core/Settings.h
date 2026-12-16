@@ -85,9 +85,6 @@ typedef struct _SETTINGS {
   // ModelRotation was looked up for Model, even if it is ROTATION_NONE.
   // Until it is, the menu looks it up again at each start.
   BOOLEAN ModelRotationKnown;
-  // Draw OpenABL's boot splash (the card's /logo/ pictures, or the
-  // wordmark). Off keeps the manufacturer's logo up.
-  BOOLEAN CustomLogo;
   // The menu's language, a LANG_ID from Ui/Lang.h. Stored as its Symbol.
   UINT8 Language;
 
@@ -125,7 +122,6 @@ typedef struct _SETTINGS {
 #define SETTINGS_KEY_MODEL              "DeviceModel"
 #define SETTINGS_KEY_MODEL_ROTATION     "DeviceModelRotation"
 #define SETTINGS_KEY_MODEL_ROTATION_FOR "DeviceModelRotationFor"
-#define SETTINGS_KEY_CUSTOM_LOGO        "CustomLogo"
 #define SETTINGS_KEY_LANGUAGE           "MenuLanguage"
 #define SETTINGS_KEY_DEVELOPER_OPTIONS  "DeveloperOptions"
 #define SETTINGS_KEY_USB_HOST_LIVE      "UsbHostLive"

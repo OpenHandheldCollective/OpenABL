@@ -6,9 +6,9 @@
 /**
   Gfx - font, icons, logo and rounded shapes, drawn without a library.
 
-  Everything is rasterised into coverage masks, which the view and the boot
-  splash draw in any colour onto a 32-bit frame and present, rotated, on
-  the panel.
+  Everything is rasterised into coverage masks, which the view and the
+  firmware update screen draw in any colour onto a 32-bit frame and
+  present, rotated, on the panel.
 */
 
 #ifndef __GFX_GFX_H__
@@ -234,7 +234,7 @@ Utf8Next (
   OUT UINTN      *Length
 );
 
-// Drawing onto a 32-bit frame, used by the boot splash.
+// Drawing onto a 32-bit frame, used by the firmware update screen.
 
 // Pixels are 0x00RRGGBB, which is GOP's BGRX in memory.
 typedef struct _CANVAS {

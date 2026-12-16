@@ -107,7 +107,6 @@ BootContextOf (
     .VmEnabled     = (State.Flags & OPENABL_MENU_STATE_VM_ENABLED) != 0,
     .Rotation      = State.Settings.Rotation,
     .ModelRotation = State.Settings.ModelRotation,
-    .CustomLogo    = State.Settings.CustomLogo,
     .Language      = State.Settings.Language,
   };
   AsciiStrCopy (Ctx->Model, sizeof (Ctx->Model), State.Settings.Model);
@@ -346,13 +345,6 @@ BootDrives (IN CONST MENU_HOST *Host)
     return EFI_NOT_READY;
   }
   Files = FilesHost (&Ctx);
-  // Draw our splash only with "Custom boot logo" on. Otherwise the
-  // manufacturer's logo stays up.
-  if (Ctx.CustomLogo) {
-    MenuBootSplash (Host, &Ctx);
-  } else {
-    MenuLog ("splash: the manufacturer's logo kept (Custom boot logo is off)");
-  }
   MenuBootVolumes (&Ctx, &Volumes, &Count);
   if (!Count) {
     FreePool (Volumes);
@@ -376,9 +368,6 @@ BootDrives (IN CONST MENU_HOST *Host)
   }
   FreePool (Volumes);
 Done:
-  // End the animation on its last frame, which the panel keeps through the
-  // hand-over.
-  MenuAnimFinish ();
   return Status;
 }
 
