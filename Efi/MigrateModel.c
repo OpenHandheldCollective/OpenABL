@@ -254,6 +254,80 @@ MigrateModel (
   return Found;
 }
 
+// The bytes Name takes, its NUL included.
+STATIC UINTN
+NameSize (IN CONST CHAR16 *Name)
+{
+  UINTN Length = 0;
+
+  while (Name[Length] != L'\0') {
+    Length++;
+  }
+  return (Length + 1) * sizeof (CHAR16);
+}
+
+// XBL copies only the name into its TrustZone buffer, and some TrustZone
+// versions abort on the stale bytes left after it. Deleting the nonexistent
+// "Z" under the zero GUID with zeros as data clears that room, which starts
+// at byte 40.
+STATIC VOID
+ClearXblNameRoom (VOID)
+{
+  STATIC CHAR16   Z[] = L"Z";
+  STATIC EFI_GUID ZeroGuid;
+  STATIC UINT8    Zeros[1024];
+
+  (VOID)gRT->SetVariable (Z, &ZeroGuid, 0, sizeof (Zeros), Zeros);
+}
+
+// GetNextVariableName from *Name and *Vendor. Offers only the room the name
+// needs, since more holds stale bytes, and grows it when XBL asks. If
+// TrustZone still aborts, clears XBL's name room once and retries.
+STATIC EFI_STATUS
+NextName (
+  IN OUT CHAR16   **Name,
+  IN OUT UINTN     *Capacity,
+  IN OUT EFI_GUID  *Vendor
+)
+{
+  EFI_GUID   From;
+  UINTN      Room    = NameSize (*Name);
+  BOOLEAN    Cleared = FALSE;
+  EFI_STATUS Status  = EFI_ABORTED;
+  CHAR16    *Bigger;
+
+  // XBL can overwrite the GUID before answering EFI_BUFFER_TOO_SMALL, so each
+  // try restores it.
+  CopyMem (&From, Vendor, sizeof (From));
+  // At most four tries, enough to grow twice and clear once.
+  for (UINTN Try = 0; Try < 4; Try++) {
+    UINTN Size = Room;
+
+    CopyMem (Vendor, &From, sizeof (From));
+    Status = gRT->GetNextVariableName (&Size, *Name, Vendor);
+    if (Status == EFI_BUFFER_TOO_SMALL && Size > Room) {
+      if (Size > *Capacity) {
+        // Keeps the name searched from, as realloc does.
+        Bigger = ResizePool (*Name, Size);
+        if (!Bigger) {
+          return EFI_OUT_OF_RESOURCES;
+        }
+        *Name     = Bigger;
+        *Capacity = Size;
+      }
+      Room = Size;
+      continue;
+    }
+    if (Status == EFI_ABORTED && !Cleared) {
+      ClearXblNameRoom ();
+      Cleared = TRUE;
+      continue;
+    }
+    break;
+  }
+  return Status;
+}
+
 // Finds the first old setting under the old vendor GUID, searching from the
 // start. Name grows as needed; FreePool it. FALSE if there is none left.
 STATIC BOOLEAN
@@ -262,34 +336,23 @@ FirstOldSetting (
   IN OUT UINTN   *Capacity
 )
 {
-  EFI_GUID   Vendor;
-  UINTN      Size;
-  EFI_STATUS Status;
-  CHAR16    *Bigger;
+  EFI_GUID Vendor;
+  CHAR16  *Bigger;
 
-  if (*Capacity < 64 * sizeof (CHAR16)) {
-    Bigger = ResizePool (*Name, 64 * sizeof (CHAR16));
+  if (*Capacity < sizeof (CHAR16)) {
+    Bigger = ResizePool (*Name, sizeof (CHAR16));
     if (!Bigger) {
       return FALSE;
     }
     *Name     = Bigger;
-    *Capacity = 64 * sizeof (CHAR16);
+    *Capacity = sizeof (CHAR16);
   }
+  // An empty name starts the search. XBL passes the GUID to TrustZone even
+  // then, so zero it.
   (*Name)[0] = L'\0';
+  ZeroMem (&Vendor, sizeof (Vendor));
   for (UINTN Round = 0; Round < SEARCH_NAMES_MAX; Round++) {
-    Size   = *Capacity;
-    Status = gRT->GetNextVariableName (&Size, *Name, &Vendor);
-    if (Status == EFI_BUFFER_TOO_SMALL && Size > *Capacity) {
-      // Keeps the name searched from, as realloc does.
-      Bigger = ResizePool (*Name, Size);
-      if (!Bigger) {
-        return FALSE;
-      }
-      *Name     = Bigger;
-      *Capacity = Size;
-      continue;
-    }
-    if (Status != EFI_SUCCESS) {
+    if (NextName (Name, Capacity, &Vendor) != EFI_SUCCESS) {
       return FALSE;
     }
     if (CompareGuid (&Vendor, &mOldVendor)) {
