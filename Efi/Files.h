@@ -121,6 +121,16 @@ FilesDelete (
   IN CONST CHAR8 *Path
 );
 
+// Replaces the contents of Path with Size bytes from Data, creating the file
+// and its directories if needed.
+EFI_STATUS
+FilesWrite (
+  IN EFI_HANDLE   Fs,
+  IN CONST CHAR8 *Path,
+  IN CONST VOID  *Data,
+  IN UINTN        Size
+);
+
 // Returns the trimmed volume label, or NULL if it is unset, empty or
 // "NO NAME". Caller frees it.
 CHAR8 *
