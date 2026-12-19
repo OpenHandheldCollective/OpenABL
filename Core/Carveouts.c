@@ -9,8 +9,6 @@
 
 #include "Core/Carveouts.h"
 
-#include "Base/Text.h"
-
 // The entry comments come from SocCarveoutTable.h.
 
 STATIC CONST CARVEOUTS_REGION mSm4450[] = {
@@ -309,57 +307,6 @@ CONST CARVEOUTS_TABLE gCarveoutsSm8750 = TABLE (mSm8750);
 CONST CARVEOUTS_TABLE gCarveoutsQ7790  = TABLE (mQ7790);
 CONST CARVEOUTS_TABLE gCarveoutsSm6115 = TABLE (mSm6115);
 CONST CARVEOUTS_TABLE gCarveoutsSdm845 = TABLE (mSdm845);
-
-CONST CARVEOUTS_TABLE *
-CarveoutsForChip (
-  IN UINT32       ChipId,
-  IN CONST CHAR8 *Name OPTIONAL
-)
-{
-  STATIC CONST struct {
-    CONST CHAR8           *Prefix;
-    CONST CARVEOUTS_TABLE *Table;
-  } ByName[] = {
-    {"SM4450", &gCarveoutsSm4450}, {"SM6450", &gCarveoutsSm6450},
-    {"SM8250", &gCarveoutsSm8250}, {"SM8550", &gCarveoutsSm8550},
-    {"SM8650", &gCarveoutsSm8650}, {"SM8750", &gCarveoutsSm8750},
-    {"SM6115", &gCarveoutsSm6115}, {"SDM845", &gCarveoutsSdm845},
-    {"SDA845", &gCarveoutsSdm845}, {"CQ7790", &gCarveoutsQ7790},
-  };
-  OABL_TEXT Chip;
-
-  switch (ChipId) {
-  case 654:
-    return &gCarveoutsSm4450;
-  case 634:
-    return &gCarveoutsSm6450;
-  case 356:
-    return &gCarveoutsSm8250;
-  case 601:
-  case 603:
-    return &gCarveoutsSm8550;
-  case 682:
-    return &gCarveoutsSm8650;
-  case 639:
-  case 706:
-    return &gCarveoutsSm8750;
-  case 732:
-    return &gCarveoutsQ7790;
-  case 444:
-  case 467:
-    return &gCarveoutsSm6115;
-  case 321:
-  case 341:
-    return &gCarveoutsSdm845;
-  }
-  Chip = TextTrim (TextOf (Name));
-  for (UINTN Index = 0; Index < sizeof (ByName) / sizeof (*ByName); Index++) {
-    if (TextStartsWith (Chip, ByName[Index].Prefix)) {
-      return ByName[Index].Table;
-    }
-  }
-  return NULL;
-}
 
 // XBL's splash framebuffer (Display Reserved) is never handed over, since
 // the panel may still be scanning it out.

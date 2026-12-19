@@ -4,29 +4,137 @@
  */
 
 /**
-  Soc - the Qualcomm SoCs OpenABL knows.
+  Soc - the Qualcomm SoCs OpenABL knows, and what differs between them.
 */
 
 #include "Core/Soc.h"
 
+#include "Core/EfiData.h"
+
+// The runtime services SetVirtualAddressMap needs.
+#define RT_NO_VMAP (UEFI_RT_SET_VIRTUAL_ADDRESS_MAP | UEFI_RT_CONVERT_POINTER)
+
 // Sorted by id. Linux names SoCs by their part number; the SoC string comes
 // after the board's in a root compatible list, as in "ayntec,odin2mini",
 // "qcom,qcs8550", "qcom,sm8550".
+//
+// UsbHost: SM8250 and SM6115 have their own recipes. The rest have XBL's
+// host stack with the charger behind qcom,pmic_glink (GLINK); the G2 Gen 2
+// has the Cliffs XBL, with PmicGlinkDxe and the ADSP, DWC3 at 0xa600000.
+//
+// RuntimeGaps: SetVirtualAddressMap hangs on SDM845 (a runtime driver fails
+// an ASSERT) and SM6115. On SM6115 XBL's runtime code is in the ADSP
+// carveout, so none can be called.
 STATIC CONST SOC_INFO mSocs[] = {
-  {321, "Snapdragon 845", {"qcom,sdm845"}},
-  {356, "Snapdragon 865", {"qcom,sm8250"}},
-  {444, "Snapdragon 662", {"qcom,sm6115"}},
-  {467, "Dragonwing QCS6125", {"qcom,sm6115"}},
-  {531, "Snapdragon 8+ Gen 1", {NULL}},
-  {601, "Snapdragon G3x Gen 2", {"qcom,sm8550"}},
-  {603, "Dragonwing QCS8550", {"qcom,sm8550"}},
-  {634, "Snapdragon G2 Gen 1", {"qcom,sm6450"}},
-  {639, "Snapdragon 8 Elite", {"qcom,sm8750"}},
-  {654, "Snapdragon G1 Gen 2", {"qcom,sm4450"}},
-  {682, "Snapdragon G3 Gen 3", {"qcom,sm8650"}},
-  {700, "Snapdragon G2 Gen 2", {"qcom,sm7675"}},
-  {706, "Dragonwing Q8750", {"qcom,sm8750"}},
-  {732, "Dragonwing Q7790", {"qcom,eliza"}},
+  {
+    .Id          = 321,
+    .Name        = "Snapdragon 845",
+    .Compatibles = {"qcom,sdm845"},
+    .Carveouts   = &gCarveoutsSdm845,
+    // EFI runtime shutdown is broken on SDM845. Let the kernel use PSCI for
+    // reset and shutdown.
+    .RuntimeGaps = RT_NO_VMAP | UEFI_RT_RESET_SYSTEM,
+  },
+  {
+    .Id          = 356,
+    .Name        = "Snapdragon 865",
+    .Compatibles = {"qcom,sm8250"},
+    .Carveouts   = &gCarveoutsSm8250,
+    .UsbHost     = USB_HOST_BOARD_SM8250,
+    .Quirks =
+      SOC_QUIRK_SD_XPC | SOC_QUIRK_GPT_CLOBBER | SOC_QUIRK_FAT_CACHE,
+  },
+  {
+    .Id          = 444,
+    .Name        = "Snapdragon 662",
+    .Compatibles = {"qcom,sm6115"},
+    .Carveouts   = &gCarveoutsSm6115,
+    .UsbHost     = USB_HOST_BOARD_SM6115,
+    .RuntimeGaps = UEFI_RT_ALL,
+  },
+  {
+    .Id          = 467,
+    .Name        = "Dragonwing QCS6125",
+    .Compatibles = {"qcom,sm6115"},
+    .Carveouts   = &gCarveoutsSm6115,
+    .UsbHost     = USB_HOST_BOARD_SM6115,
+    .RuntimeGaps = RT_NO_VMAP,
+  },
+  {
+    .Id      = 531,
+    .Name    = "Snapdragon 8+ Gen 1",
+    .UsbHost = USB_HOST_BOARD_GLINK,
+  },
+  {
+    .Id          = 601,
+    .Name        = "Snapdragon G3x Gen 2",
+    .Compatibles = {"qcom,sm8550"},
+    .Carveouts   = &gCarveoutsSm8550,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Quirks      = SOC_QUIRK_SD_XPC,
+  },
+  {
+    .Id          = 603,
+    .Name        = "Dragonwing QCS8550",
+    .Compatibles = {"qcom,sm8550"},
+    .Carveouts   = &gCarveoutsSm8550,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Quirks      = SOC_QUIRK_SD_XPC,
+  },
+  {
+    .Id          = 634,
+    .Name        = "Snapdragon G2 Gen 1",
+    .Compatibles = {"qcom,sm6450"},
+    .Carveouts   = &gCarveoutsSm6450,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Sdcc        = SOC_SDCC_SM6450,
+  },
+  {
+    .Id          = 639,
+    .Name        = "Snapdragon 8 Elite",
+    .Compatibles = {"qcom,sm8750"},
+    .Carveouts   = &gCarveoutsSm8750,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Quirks      = SOC_QUIRK_SD_XPC | SOC_QUIRK_DISPLAY_ID,
+  },
+  {
+    .Id          = 654,
+    .Name        = "Snapdragon G1 Gen 2",
+    .Compatibles = {"qcom,sm4450"},
+    .Carveouts   = &gCarveoutsSm4450,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Sdcc        = SOC_SDCC_SM4450,
+  },
+  {
+    .Id          = 682,
+    .Name        = "Snapdragon G3 Gen 3",
+    .Compatibles = {"qcom,sm8650"},
+    .Carveouts   = &gCarveoutsSm8650,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Quirks      = SOC_QUIRK_SD_XPC,
+  },
+  {
+    .Id          = 700,
+    .Name        = "Snapdragon G2 Gen 2",
+    .Compatibles = {"qcom,sm7675"},
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Sdcc        = SOC_SDCC_SM7675,
+  },
+  {
+    .Id          = 706,
+    .Name        = "Dragonwing Q8750",
+    .Compatibles = {"qcom,sm8750"},
+    .Carveouts   = &gCarveoutsSm8750,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Quirks      = SOC_QUIRK_SD_XPC | SOC_QUIRK_DISPLAY_ID,
+  },
+  {
+    .Id          = 732,
+    .Name        = "Dragonwing Q7790",
+    .Compatibles = {"qcom,eliza"},
+    .Carveouts   = &gCarveoutsQ7790,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+  },
 };
 
 CONST SOC_INFO *
@@ -73,4 +181,54 @@ SocMatches (
     At = End + 1;
   }
   return FALSE;
+}
+
+CONST CARVEOUTS_TABLE *
+SocCarveouts (IN UINT32 Id)
+{
+  CONST SOC_INFO *Soc = SocById (Id);
+
+  return Soc ? Soc->Carveouts : NULL;
+}
+
+BOOLEAN
+SocUsbHost (
+  IN UINT32           Id,
+  OUT USB_HOST_BOARD *Out
+)
+{
+  CONST SOC_INFO *Soc = SocById (Id);
+
+  if (!Soc || Soc->UsbHost == USB_HOST_BOARD_NONE) {
+    return FALSE;
+  }
+  *Out = Soc->UsbHost;
+  return TRUE;
+}
+
+UINT32
+SocRuntimeGaps (IN UINT32 Id)
+{
+  CONST SOC_INFO *Soc = SocById (Id);
+
+  return Soc ? Soc->RuntimeGaps : 0;
+}
+
+BOOLEAN
+SocHasQuirk (
+  IN UINT32 Id,
+  IN UINT32 Quirk
+)
+{
+  CONST SOC_INFO *Soc = SocById (Id);
+
+  return Soc && (Soc->Quirks & Quirk) != 0;
+}
+
+SOC_SDCC
+SocSdcc (IN UINT32 Id)
+{
+  CONST SOC_INFO *Soc = SocById (Id);
+
+  return Soc ? Soc->Sdcc : SOC_SDCC_STOCK;
 }

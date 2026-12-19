@@ -799,6 +799,8 @@ BoardVbus (
       return TRUE;
     }
     return FALSE;
+  case USB_HOST_BOARD_NONE:
+    return FALSE;
   }
   return FALSE;
 }

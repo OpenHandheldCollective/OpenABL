@@ -9,7 +9,8 @@
   The tables list the no-map reserved regions. Every gap between them inside
   a DRAM bank is handed to the OS. They were generated from the ABL's
   SocCarveoutTable.h, the intersection of the Linux DTBs for each SoC.
-  Efi/Handover.c applies the reclaim to the GCD map.
+  Core/Soc picks a SoC's table, and Efi/Handover.c applies the reclaim to
+  the GCD map.
 */
 
 #ifndef __CORE_CARVEOUTS_H__
@@ -46,14 +47,6 @@ extern CONST CARVEOUTS_TABLE gCarveoutsSm6115;
 // leaves these out of its memory map, so the bank reclaim alone would give
 // hypervisor, TZ and remote processor memory to the OS.
 extern CONST CARVEOUTS_TABLE gCarveoutsSdm845;
-
-// Returns the table for a ChipInfo chip id, or by Name if the id isn't
-// known. NULL means reclaim from the banks alone.
-CONST CARVEOUTS_TABLE *
-CarveoutsForChip (
-  IN UINT32       ChipId,
-  IN CONST CHAR8 *Name OPTIONAL
-);
 
 typedef enum {
   CARVEOUTS_GCD_NON_EXISTENT,

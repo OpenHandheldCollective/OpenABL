@@ -13,6 +13,7 @@
 #include "Base/Buffer.h"
 #include "Base/Print.h"
 #include "Base/Text.h"
+#include "Core/Soc.h"
 #include "Core/SysInfoText.h"
 #include "Core/UsbHostRegs.h"
 #include "Efi/Abl.h"
@@ -191,7 +192,7 @@ ChipBoard (OUT USB_HOST_BOARD *Board)
     return FALSE;
   }
   Id = EFI_ERROR (Chip.Id.Status) ? 0 : Chip.Id.Value;
-  return UsbHostBoardOf (Id, Chip.Name, Board);
+  return SocUsbHost (Id, Board);
 }
 
 // Returns TRUE if USB host can come up without a restart, with fastboot
