@@ -139,12 +139,20 @@ $(OBJ)/sim-$(VARIANT)/assets.o: $(OBJ)/$(VARIANT)/assets.c
 TEST_SRCS := Tests/FwUpdate.c Core/Sha2.c Core/AblImage.c Core/FwUpdate.c \
 	Core/EfiData.c $(sort $(wildcard Base/*.c)) Host/Host.c
 
-test: build/test/openabl-test
+VARSTORE_TEST_SRCS := Tests/VarStore.c Core/VarStore.c \
+	$(sort $(wildcard Base/*.c)) Host/Host.c
+
+test: build/test/openabl-test build/test/openabl-test-varstore
 	build/test/openabl-test
+	build/test/openabl-test-varstore
 build/test/openabl-test: $(TEST_SRCS) $(wildcard Base/*.h Core/*.h)
 	@mkdir -p $(@D)
 	$(HOSTCC) -O1 -g -std=gnu11 -I. -Wall -Wextra -Wno-unused-parameter -Werror \
 		-o $@ $(TEST_SRCS) -lm
+build/test/openabl-test-varstore: $(VARSTORE_TEST_SRCS) $(wildcard Base/*.h Core/*.h)
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g -std=gnu11 -I. -Wall -Wextra -Wno-unused-parameter -Werror \
+		-o $@ $(VARSTORE_TEST_SRCS) -lm
 
 clean:
 	rm -rf build/obj build/menu build/sim build/test
