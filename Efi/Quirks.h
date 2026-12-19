@@ -23,17 +23,19 @@
 // XBL's SdccDxe asks every SD card for 1.8 V signalling (S18R in ACMD41)
 // but never sends CMD11, so UHS cards that wait for it are never found.
 // Clears S18R at every ACMD41 site in firmware code outside this image (at
-// most 16), and on SM8250, SM8550, SM8650 and SM8750 sets XPC there too.
-// With S18R clear, the builds that would then ask a card for the slot's UHS
-// speed ask for high speed instead. Every build gives a card one second to
-// power up; that becomes four seconds for the rest of the boot, so a card put
-// in or swapped at the menu gets them too. Then signals card detection again.
-// On SM4450 a card that detection leaves holding DAT low is power-cycled and
-// detected again. If there is still no card, puts the driver's own speed
-// choice back and detects once more (some cards are found only at the default
-// speed). The OABL_SDCC_* builds patch more SdccDxe words, and the G2 Gen 2
-// also gets its SD command line pull-up. With Diagnostics the SD slot is
-// logged before and after. Returns the number of S18R sites patched.
+// most 16), and on the chips with SOC_QUIRK_SD_XPC (SM8250, SM8550, SM8650
+// and SM8750) sets XPC there too. With S18R clear, the builds that would
+// then ask a card for the slot's UHS speed ask for high speed instead. Every
+// build gives a card one second to power up; that becomes four seconds for
+// the rest of the boot, so a card put in or swapped at the menu gets them
+// too. Then signals card detection again. On SM4450 a card that detection
+// leaves holding DAT low is power-cycled and detected again. If there is
+// still no card, puts the driver's own speed choice back and detects once
+// more (some cards are found only at the default speed). The OABL_SDCC_*
+// builds patch more SdccDxe words on the chips Core/Soc gives that SdccDxe
+// build, and the G2 Gen 2 also gets its SD command line pull-up. With
+// Diagnostics the SD slot is logged before and after. Returns the number of
+// S18R sites patched.
 UINT32
 QuirksSdccUhs (
   IN UINT32   Chip,
@@ -49,9 +51,9 @@ QuirksSignalSdDetect (VOID);
 // The SM8250's PartitionDxe "repairs" a card's GPT, and overwrites an MBR
 // card's MBR, when it binds it. Retargets two branches so it declines
 // instead, in every loaded image that has them (XBL's own image holds
-// dormant copies). SM8250 (id 356) only, once a boot. Call it right before
-// the first connect: patching or even scanning at the ABL's start
-// bootloops.
+// dormant copies). Only on chips with SOC_QUIRK_GPT_CLOBBER (SM8250), once a
+// boot. Call it right before the first connect: patching or even scanning at
+// the ABL's start bootloops.
 VOID
 QuirksGptClobber (
   IN UINT32   Chip,
@@ -61,7 +63,7 @@ QuirksGptClobber (
 // The SM8250's FAT driver gives a volume more FAT-cache groups than its tag
 // array holds, overflowing into the data cache. Caps each mounted volume's
 // FAT-cache group mask to the data cache's, when the layout is the known
-// one. SM8250 only.
+// one. Only on chips with SOC_QUIRK_FAT_CACHE (SM8250).
 VOID
 QuirksFatCache (
   IN UINT32   Chip,

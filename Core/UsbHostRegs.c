@@ -10,61 +10,6 @@
 #include "Core/UsbHostRegs.h"
 
 #include "Base/Print.h"
-#include "Base/Text.h"
-
-BOOLEAN
-UsbHostBoardOf (
-  IN UINT32           ChipId,
-  IN CONST CHAR8     *Name OPTIONAL,
-  OUT USB_HOST_BOARD *Out
-)
-{
-  STATIC CONST CHAR8 *CONST Glink[] = {"SM4450", "SM6450", "SM8475", "SM8550",
-                                       "SM8650", "SM8750", "Q7790"};
-  OABL_TEXT                 Trimmed;
-
-  switch (ChipId) {
-  case 356:
-    *Out = USB_HOST_BOARD_SM8250;
-    return TRUE;
-  // Snapdragon 662, and QCS6125, the Kamorta IoT part.
-  case 444:
-  case 467:
-    *Out = USB_HOST_BOARD_SM6115;
-    return TRUE;
-  // G1 Gen 2 (SM4450), G2 Gen 1 (SM6450), G2 Gen 2 (Cliffs XBL, with
-  // PmicGlinkDxe and the ADSP, DWC3 at 0xa600000), 8+ Gen 1 (SM8475),
-  // QCS8550 and G3x Gen 2, G3 Gen 3 (SM8650), 8 Elite, Q8750 and Q7790
-  case 654:
-  case 634:
-  case 700:
-  case 531:
-  case 601:
-  case 603:
-  case 682:
-  case 639:
-  case 706:
-  case 732:
-    *Out = USB_HOST_BOARD_GLINK;
-    return TRUE;
-  }
-  Trimmed = TextTrim (TextOf (Name));
-  if (TextStartsWith (Trimmed, "SM8250")) {
-    *Out = USB_HOST_BOARD_SM8250;
-    return TRUE;
-  }
-  if (TextStartsWith (Trimmed, "SM6115")) {
-    *Out = USB_HOST_BOARD_SM6115;
-    return TRUE;
-  }
-  for (UINTN Index = 0; Index < sizeof (Glink) / sizeof (*Glink); Index++) {
-    if (TextStartsWith (Trimmed, Glink[Index])) {
-      *Out = USB_HOST_BOARD_GLINK;
-      return TRUE;
-    }
-  }
-  return FALSE;
-}
 
 UINT64
 UsbHostBoardXhciBaseFallback (IN USB_HOST_BOARD Board)

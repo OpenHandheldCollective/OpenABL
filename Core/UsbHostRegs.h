@@ -6,9 +6,9 @@
 /**
   UsbHostRegs - USB host on Qualcomm SoCs, the parts that need no firmware.
 
-  Picks the bring-up recipe for a chip and holds the DWC3 register
-  sequences, which go through an MMIO so that host tests can check them.
-  Efi/UsbHost.c does the firmware side.
+  Holds the bring-up recipes and the DWC3 register sequences, which go
+  through an MMIO so that host tests can check them. Core/Soc picks a
+  chip's recipe, and Efi/UsbHost.c does the firmware side.
 */
 
 #ifndef __CORE_USB_HOST_REGS_H__
@@ -20,6 +20,8 @@
 
 // How a SoC gets USB host: who supplies VBUS, and whose XHCI stack runs.
 typedef enum {
+  // No recipe.
+  USB_HOST_BOARD_NONE,
   // SM6115 (Kamorta). XBL has no host stack, so the ABL's own edk2 drivers
   // (NonDiscoverablePci, Xhci, UsbBus, UsbMass) run on the DWC3 core forced
   // into host mode. VBUS comes from the PMIC SCHG, then the SGM41515
@@ -33,14 +35,6 @@ typedef enum {
   // load it (PIL FULL_ADSP) and check its PMIC glink channel.
   USB_HOST_BOARD_GLINK,
 } USB_HOST_BOARD;
-
-// Picks the recipe by ChipInfo id, else by Name. Fails if there is none.
-BOOLEAN
-UsbHostBoardOf (
-  IN UINT32           ChipId,
-  IN CONST CHAR8     *Name OPTIONAL,
-  OUT USB_HOST_BOARD *Out
-);
 
 // DWC3 core base address, for when UsbConfig doesn't give one.
 UINT64

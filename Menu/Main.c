@@ -16,6 +16,7 @@
 #include "Base/Print.h"
 #include "Base/Text.h"
 #include "Core/BootDecision.h"
+#include "Core/Soc.h"
 #include "Core/UsbHostRegs.h"
 #include "Efi/Abl.h"
 #include "Efi/Efi.h"
@@ -404,7 +405,7 @@ UsbHostUpQuirked (VOID)
     return EFI_UNSUPPORTED;
   }
   Id = EFI_ERROR (Chip.Id.Status) ? 0 : Chip.Id.Value;
-  if (!UsbHostBoardOf (Id, Chip.Name, &Board)) {
+  if (!SocUsbHost (Id, &Board)) {
     MenuLog ("no USB host on chip %u (%s)", Id, Chip.Name);
     return EFI_UNSUPPORTED;
   }
