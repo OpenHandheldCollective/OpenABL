@@ -23,6 +23,7 @@
 #include "Core/Carveouts.h"
 #include "Core/EfiData.h"
 #include "Core/FwUpdate.h"
+#include "Core/PageTable.h"
 #include "Core/Settings.h"
 #include "Core/Soc.h"
 #include "Efi/DisplayHandover.h"
@@ -201,11 +202,8 @@ XblConfigRegion (
 // clears XN on an allocation, and ignores a SetMemoryAttributes that only
 // changes XN, so GRUB faults and XBL hangs. If a fresh EfiLoaderCode page
 // is XN, we clear XN on all free and EfiLoaderCode memory in the page
-// tables ourselves. XBL never sets it again.
-
-#ifdef OABL_LOADER_QUIRKS
-
-#include "Core/PageTable.h"
+// tables ourselves. XBL never sets it again. Only on chips with
+// SOC_QUIRK_LOADER.
 
 // Gets the current exception level's translation tables. Fails unless they
 // use the 4 KiB granule.
@@ -337,8 +335,6 @@ ExecMemoryEnsure (IN LOG_SINK Log)
            : "executable"
   );
 }
-
-#endif
 
 #define STATUS_STR(Status) StatusText ((Status), (CHAR8[STATUS_TEXT_SIZE]){0})
 
@@ -569,8 +565,6 @@ FirmwareTables (
   );
 }
 
-#ifdef OABL_LOADER_QUIRKS
-
 STATIC EFI_STATUS EFIAPI
 Refuse (
   IN UINTN                  MemoryMapSize,
@@ -607,8 +601,6 @@ VirtualMapRefuseOnTheseChips (IN LOG_SINK Log)
          "it): the OS keeps the runtime services at their physical addresses"
   );
 }
-
-#endif
 
 // Handover
 
@@ -671,10 +663,10 @@ HandoverPrepare (
   ReleaseKernelStaging (Log);
   ReleaseDeadRegions (Prepare->DevMode, Log);
   ReleaseDisplay (Log);
-#ifdef OABL_LOADER_QUIRKS
-  ExecMemoryEnsure (Log);
-  VirtualMapRefuseOnTheseChips (Log);
-#endif
+  if (SocHasQuirk (ChipId (), SOC_QUIRK_LOADER)) {
+    ExecMemoryEnsure (Log);
+    VirtualMapRefuseOnTheseChips (Log);
+  }
 }
 
 VOID

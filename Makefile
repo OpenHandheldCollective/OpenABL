@@ -6,16 +6,11 @@
 # build.sh runs this in its container; to run it directly, fetch the sources
 # first with Scripts/fetch.sh:
 #
-#   make FEATURES=park-display
+#   make
 #
-# Standard boot (UEFI boot manager, BLS entries, UKIs) is always built.
-# FEATURES adds chip-specific parts (each becomes an OABL_ define):
-#   sdcc-sm4450       SD card fix for SM4450's XBL (also sdcc-sm6450,
-#                     sdcc-sm7675)
-#   loader-quirks     XBL workarounds needed by OS loaders (SDM845, SM6115)
-#   park-display      set the display on before the boot, and off at
-#                     ExitBootServices when no devicetree was seen, as
-#                     LinuxLoader did on these chips (SM8650, SM8750)
+# Standard boot (UEFI boot manager, BLS entries, UKIs) is always built. One
+# program serves every chipset: its SoC-specific parts are picked at run
+# time from Core/Soc.c.
 #
 # The menu has every language in Ui/Lang/, one file each (listed in
 # Ui/Lang/Languages.h). Scripts/mkfont.py makes its font faces at build time
@@ -42,25 +37,15 @@ PYTHON   ?= python3
 MICROUI  ?= build/microui
 VERSION  := $(shell cat VERSION)
 EDK2     ?= build/edk2
-FEATURES ?= sdcc-sm4450,sdcc-sm6450,sdcc-sm7675,loader-quirks
 OUT      ?= build/menu
 
-KNOWN := sdcc-sm4450 sdcc-sm6450 sdcc-sm7675 \
-	loader-quirks park-display
-comma := ,
-LIST := $(subst $(comma), ,$(FEATURES))
-UNKNOWN := $(filter-out $(KNOWN),$(LIST))
-ifneq ($(UNKNOWN),)
-$(error unknown FEATURES: $(UNKNOWN) (known: $(KNOWN)))
-endif
-DEFINES := $(shell echo $(sort $(LIST)) | tr a-z- A-Z_ | sed 's/[^ ][^ ]*/-DOABL_&/g')
-DEFINES += -DMENU_VERSION=\"$(VERSION)\"
+DEFINES := -DMENU_VERSION=\"$(VERSION)\"
 VARIANT := $(shell echo '$(DEFINES)' | cksum | cut -d' ' -f1)
 
 DIRS := Base Ui Gfx View Core Efi Boot Menu Rt
 SRCS := $(sort $(foreach d,$(DIRS),$(shell find $(d) -name '*.c')))
 
-# microui's object is shared; the program's are kept per set of FEATURES.
+# microui's object is shared; the program's are kept per set of DEFINES.
 OBJ := build/obj
 MICROUI_OBJ := $(OBJ)/microui/microui.o
 OWN_OBJS := $(patsubst %.c,$(OBJ)/$(VARIANT)/%.o,$(SRCS)) $(OBJ)/$(VARIANT)/assets.o

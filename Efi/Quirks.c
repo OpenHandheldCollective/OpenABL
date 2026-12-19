@@ -566,8 +566,6 @@ SpeedFallback (IN LOG_SINK Log)
   );
 }
 
-#if defined(OABL_SDCC_SM4450) || defined(OABL_SDCC_SM6450) ||                  \
-  defined(OABL_SDCC_SM7675)
 typedef struct _SDCC_WORD {
   UINT64 Rva;
   UINT32 Orig, Repl;
@@ -587,36 +585,24 @@ typedef struct _SDCC_BUILD {
   UINTN            NWords;
 } SDCC_BUILD;
 
-#ifdef OABL_SDCC_SM4450
 STATIC CONST UINT32    mSm4450Slots[] = {0x007c4000, 0x08804000};
 STATIC CONST SDCC_WORD mSm4450Words[] = {{0x527c, 0x360005a8, 0x1400002d},
                                          {0xb1c4, 0xb9400298, 0x52800058}};
-#endif
-#ifdef OABL_SDCC_SM6450
 STATIC CONST UINT32    mSm6450Slots[] = {0x007c4000, 0x08804000};
 STATIC CONST SDCC_WORD mSm6450Words[] = {{0x51d8, 0x36000248, 0x14000012},
                                          {0xb08c, 0xb9400298, 0x52800058}};
-#endif
-#ifdef OABL_SDCC_SM7675
 STATIC CONST SDCC_WORD mSm7675Words[] = {{0xadec, 0xb9400298, 0x52800058}};
-#endif
 
 // Extra words. VOLT, the SM4450/SM6450's first, turns the tbz on the
 // driver's "SD rails already on" byte into a branch to the power-on votes.
 // MODE replaces the bus speed mode (MaxSpeedMode, 5 = SDR104) with 2, high
 // speed.
 STATIC CONST SDCC_BUILD mSdccBuilds[] = {
-#ifdef OABL_SDCC_SM4450
   {"sm4450", SOC_SDCC_SM4450, 0x1e000, TRUE, 0x150f0, mSm4450Slots, 2,
    mSm4450Words, 2},
-#endif
-#ifdef OABL_SDCC_SM6450
   {"sm6450", SOC_SDCC_SM6450, 0x1e000, TRUE, 0x14fb8, mSm6450Slots, 2,
    mSm6450Words, 2},
-#endif
-#ifdef OABL_SDCC_SM7675
   {"sm7675", SOC_SDCC_SM7675, 0x1e000, FALSE, 0, NULL, 0, mSm7675Words, 1},
-#endif
 };
 
 // Finds the loaded SdccDxe image matching Build by its PE header and the
@@ -718,11 +704,8 @@ SdccBuild (
   );
   return Base;
 }
-#endif // SDCC builds
 
 // SM4450: a card stuck from power-on
-
-#ifdef OABL_SDCC_SM4450
 
 #define SD_HOST       0x08804000ull
 #define SDHCI_PRESENT 0x24u
@@ -885,11 +868,9 @@ SdUnstick (
     SdStuck () ? "still holds DAT low" : "lets DAT go"
   );
 }
-#endif
 
 // RP G2: the SD command line pull-up
 
-#ifdef OABL_SDCC_SM7675
 // EFI_DTB_EXTN_PROTOCOL (EFIDtbExtn.h), libfdt-style functions over XBL's
 // UEFI devicetree. FdtGetNodeHandle is the sixth, after the version.
 STATIC EFI_GUID mDtbExtn = {0x0389b776,
@@ -1078,7 +1059,6 @@ SdCmdPullup (IN LOG_SINK Log)
   );
   return Ok;
 }
-#endif // OABL_SDCC_SM7675
 
 // SdccDxe: the slot state its detection left
 
@@ -1303,10 +1283,7 @@ QuirksSdccUhs (
   UINTN       Longer  = 0;
   BOOLEAN     Pulled  = FALSE;
   BOOLEAN     Detected;
-#if defined(OABL_SDCC_SM4450) || defined(OABL_SDCC_SM6450) ||                  \
-  defined(OABL_SDCC_SM7675)
-  UINT64 Base = 0;
-#endif
+  UINT64      Base    = 0;
 
   if (Sites.Count > MAX_SITES) {
     Sites.Count = MAX_SITES;
@@ -1369,8 +1346,6 @@ QuirksSdccUhs (
     }
     VecFree (&Speeds);
   }
-#if defined(OABL_SDCC_SM4450) || defined(OABL_SDCC_SM6450) ||                  \
-  defined(OABL_SDCC_SM7675)
   for (UINTN Build = 0; Build < sizeof (mSdccBuilds) / sizeof (*mSdccBuilds);
        Build++) {
     if (mSdccBuilds[Build].Sdcc == SocSdcc (Chip)) {
@@ -1378,26 +1353,19 @@ QuirksSdccUhs (
       break;
     }
   }
-  // Only the SM4450 build uses the image's base.
-  (VOID)Base;
-#endif
   if (Diagnostics && Sites.Count > 0) {
     mSdccSite = Sites.Items[0];
     SdSlotReport (mSdccSite, "before", Log);
   }
-#ifdef OABL_SDCC_SM7675
   Pulled = SocSdcc (Chip) == SOC_SDCC_SM7675 && SdCmdPullup (Log);
-#endif
   Detected = Patched > 0 || Longer > 0 || Pulled;
   if (Detected) {
     // Detection runs inside SignalEvent, as its notify TPL is above ours.
     QuirksSignalSdDetect ();
-#ifdef OABL_SDCC_SM4450
     // Before the fallback: a stuck card is found again at high speed.
     if (Base && SocSdcc (Chip) == SOC_SDCC_SM4450 && SdStuck ()) {
       SdUnstick (Base, Log);
     }
-#endif
     SpeedFallback (Log);
   }
   if (Diagnostics && Sites.Count > 0) {
