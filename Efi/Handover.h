@@ -8,8 +8,8 @@
 
   The hypervisor stops logging to the UART, the model's devicetree is
   installed as the EBBR configuration table, DRAM the firmware left out is
-  given to the OS, and XBL regions unused after boot are freed. With
-  OABL_LOADER_QUIRKS (SDM845) code allocations are made executable and
+  given to the OS, and XBL regions unused after boot are freed. On chips
+  with SOC_QUIRK_LOADER (Core/Soc) code allocations are made executable and
   SetVirtualAddressMap is refused.
 */
 

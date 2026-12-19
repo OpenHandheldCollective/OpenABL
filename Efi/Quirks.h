@@ -31,9 +31,9 @@
 // too. Then signals card detection again. On SM4450 a card that detection
 // leaves holding DAT low is power-cycled and detected again. If there is
 // still no card, puts the driver's own speed choice back and detects once
-// more (some cards are found only at the default speed). The OABL_SDCC_*
-// builds patch more SdccDxe words on the chips Core/Soc gives that SdccDxe
-// build, and the G2 Gen 2 also gets its SD command line pull-up. With
+// more (some cards are found only at the default speed). The SM4450, SM6450
+// and G2 Gen 2 SdccDxe builds (Core/Soc's SOC_SDCC) get more words patched,
+// and the G2 Gen 2 also gets its SD command line pull-up. With
 // Diagnostics the SD slot is logged before and after. Returns the number of
 // S18R sites patched.
 UINT32

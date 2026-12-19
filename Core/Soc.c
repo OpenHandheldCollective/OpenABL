@@ -34,6 +34,10 @@ STATIC CONST SOC_INFO mSocs[] = {
     // EFI runtime shutdown is broken on SDM845. Let the kernel use PSCI for
     // reset and shutdown.
     .RuntimeGaps = RT_NO_VMAP | UEFI_RT_RESET_SYSTEM,
+    .Quirks      = SOC_QUIRK_LOADER,
+    .Chipset     = "sdm845",
+    .AblSign     = 5,
+    .Abl         = SOC_ABL_NO_PVMFW | SOC_ABL_NO_KERNEL_PROTOCOL,
   },
   {
     .Id          = 356,
@@ -41,8 +45,11 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Compatibles = {"qcom,sm8250"},
     .Carveouts   = &gCarveoutsSm8250,
     .UsbHost     = USB_HOST_BOARD_SM8250,
-    .Quirks =
+    .Quirks      =
       SOC_QUIRK_SD_XPC | SOC_QUIRK_GPT_CLOBBER | SOC_QUIRK_FAT_CACHE,
+    .Chipset     = "sm8250",
+    .AblSign     = 6,
+    .Abl         = SOC_ABL_NO_PVMFW,
   },
   {
     .Id          = 444,
@@ -51,6 +58,11 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Carveouts   = &gCarveoutsSm6115,
     .UsbHost     = USB_HOST_BOARD_SM6115,
     .RuntimeGaps = UEFI_RT_ALL,
+    .Quirks      = SOC_QUIRK_LOADER,
+    .Chipset     = "sm6115",
+    .AblSign     = 6,
+    .Abl         =
+      SOC_ABL_NO_PVMFW | SOC_ABL_BUNDLED_USB | SOC_ABL_TARGET_SM6115,
   },
   {
     .Id          = 467,
@@ -59,11 +71,18 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Carveouts   = &gCarveoutsSm6115,
     .UsbHost     = USB_HOST_BOARD_SM6115,
     .RuntimeGaps = RT_NO_VMAP,
+    .Quirks      = SOC_QUIRK_LOADER,
+    .Chipset     = "sm6115",
+    .AblSign     = 6,
+    .Abl         =
+      SOC_ABL_NO_PVMFW | SOC_ABL_BUNDLED_USB | SOC_ABL_TARGET_SM6115,
   },
   {
-    .Id      = 531,
-    .Name    = "Snapdragon 8+ Gen 1",
-    .UsbHost = USB_HOST_BOARD_GLINK,
+    .Id          = 531,
+    .Name        = "Snapdragon 8+ Gen 1",
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Chipset     = "sm8475",
+    .Abl         = SOC_ABL_NO_PVMFW,
   },
   {
     .Id          = 601,
@@ -72,6 +91,7 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Carveouts   = &gCarveoutsSm8550,
     .UsbHost     = USB_HOST_BOARD_GLINK,
     .Quirks      = SOC_QUIRK_SD_XPC,
+    .Chipset     = "sm8550",
   },
   {
     .Id          = 603,
@@ -80,6 +100,7 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Carveouts   = &gCarveoutsSm8550,
     .UsbHost     = USB_HOST_BOARD_GLINK,
     .Quirks      = SOC_QUIRK_SD_XPC,
+    .Chipset     = "sm8550",
   },
   {
     .Id          = 634,
@@ -88,6 +109,7 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Carveouts   = &gCarveoutsSm6450,
     .UsbHost     = USB_HOST_BOARD_GLINK,
     .Sdcc        = SOC_SDCC_SM6450,
+    .Chipset     = "sm6450",
   },
   {
     .Id          = 639,
@@ -95,7 +117,9 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Compatibles = {"qcom,sm8750"},
     .Carveouts   = &gCarveoutsSm8750,
     .UsbHost     = USB_HOST_BOARD_GLINK,
-    .Quirks      = SOC_QUIRK_SD_XPC | SOC_QUIRK_DISPLAY_ID,
+    .Quirks      =
+      SOC_QUIRK_SD_XPC | SOC_QUIRK_DISPLAY_ID | SOC_QUIRK_PARK_DISPLAY,
+    .Chipset     = "sm8750",
   },
   {
     .Id          = 654,
@@ -104,6 +128,7 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Carveouts   = &gCarveoutsSm4450,
     .UsbHost     = USB_HOST_BOARD_GLINK,
     .Sdcc        = SOC_SDCC_SM4450,
+    .Chipset     = "sm4450",
   },
   {
     .Id          = 682,
@@ -111,7 +136,8 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Compatibles = {"qcom,sm8650"},
     .Carveouts   = &gCarveoutsSm8650,
     .UsbHost     = USB_HOST_BOARD_GLINK,
-    .Quirks      = SOC_QUIRK_SD_XPC,
+    .Quirks      = SOC_QUIRK_SD_XPC | SOC_QUIRK_PARK_DISPLAY,
+    .Chipset     = "sm8650",
   },
   {
     .Id          = 700,
@@ -119,6 +145,7 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Compatibles = {"qcom,sm7675"},
     .UsbHost     = USB_HOST_BOARD_GLINK,
     .Sdcc        = SOC_SDCC_SM7675,
+    .Chipset     = "sm7675",
   },
   {
     .Id          = 706,
@@ -126,7 +153,9 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Compatibles = {"qcom,sm8750"},
     .Carveouts   = &gCarveoutsSm8750,
     .UsbHost     = USB_HOST_BOARD_GLINK,
-    .Quirks      = SOC_QUIRK_SD_XPC | SOC_QUIRK_DISPLAY_ID,
+    .Quirks      =
+      SOC_QUIRK_SD_XPC | SOC_QUIRK_DISPLAY_ID | SOC_QUIRK_PARK_DISPLAY,
+    .Chipset     = "sm8750",
   },
   {
     .Id          = 732,
@@ -134,6 +163,8 @@ STATIC CONST SOC_INFO mSocs[] = {
     .Compatibles = {"qcom,eliza"},
     .Carveouts   = &gCarveoutsQ7790,
     .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Quirks      = SOC_QUIRK_PARK_DISPLAY,
+    .Chipset     = "q7790",
   },
 };
 

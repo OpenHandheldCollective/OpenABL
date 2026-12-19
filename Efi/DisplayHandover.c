@@ -17,6 +17,8 @@
 #include "Base/Text.h"
 #include "Core/Panel.h"
 #include "Core/Settings.h"
+#include "Core/Soc.h"
+#include "Efi/Quirks.h"
 
 #define LINE_SIZE 160
 
@@ -71,6 +73,9 @@ StatusString (
 // XBL's display power protocol, found by DisplayHandoverArm so that
 // ExitBootServices needs no lookup.
 STATIC EFI_DISPLAY_POWER_PROTOCOL *mPower;
+// The chip has SOC_QUIRK_PARK_DISPLAY, set by DisplayHandoverArm so that
+// ExitBootServices needs no ChipInfo call.
+STATIC BOOLEAN mPark;
 
 // Turns the display off through XBL's display power protocol. This stops
 // the timing engine, DSI and its PLL; what else it leaves on varies by SoC.
@@ -400,11 +405,7 @@ KeepAtExit (VOID)
   default:
     break;
   }
-#ifdef OABL_PARK_DISPLAY
-  return FALSE;
-#else
-  return TRUE;
-#endif
+  return !mPark;
 }
 
 STATIC VOID EFIAPI
@@ -431,12 +432,11 @@ DisplayHandoverArm (IN OPENABL_STORAGE_LOG Log OPTIONAL)
   // Read the settings now: at ExitBootServices only the copy in memory is
   // read.
   SettingsPreload ();
+  mPark  = SocHasQuirk (QuirksChipId (), SOC_QUIRK_PARK_DISPLAY);
   mPower = LocateProtocol (&gEfiDisplayPowerStateProtocolGuid);
   if (!mPower) {
     Say (Log, "arm: no display power protocol");
-  }
-#ifdef OABL_PARK_DISPLAY
-  else {
+  } else if (mPark) {
     EFI_DISPLAY_POWER_STATE State = 0;
 
     Status = mPower->GetDisplayPowerState (mPower, &State);
@@ -449,7 +449,6 @@ DisplayHandoverArm (IN OPENABL_STORAGE_LOG Log OPTIONAL)
       Say (Log, "arm: set on: %s", StatusString (Status, Scratch));
     }
   }
-#endif
   Status = gBS->CreateEvent (
     EVT_SIGNAL_EXIT_BOOT_SERVICES, TPL_CALLBACK, AtExit, NULL, &Event
   );

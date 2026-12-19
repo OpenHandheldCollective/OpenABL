@@ -21,7 +21,37 @@ VERSION=$(cat VERSION)
 IMAGE=ghcr.io/tianocore/containers/fedora-40-dev:latest
 # The ABL tree's path in the container; its build cache stores this path.
 WORKSPACE=/workspaces/LinuxLoader
-CHIPSETS="q7790 sdm845 sm4450 sm6115 sm6450 sm7675 sm8250 sm8475 sm8550 sm8650 sm8750"
+
+# Per-chipset settings, as in Qualcomm's make_abl.sh, from each SoC's
+# Chipset, AblSign and Abl flags in Core/Soc.c's table: signing version,
+# protected VM firmware, whether XBL has the kernel protocol (SDM845's
+# doesn't), whether to bundle edk2's USB host stack (where XBL has none),
+# and extra ABL make parameters. One "chipset|sign|flags" line per chipset.
+SOCS=$(awk '
+  /mSocs\[\] = \{/ { table = 1; next }
+  table && /^};/ { table = 0 }
+  !table { next }
+  /^  \{/ { chip = ""; sign = 0; flags = ""; next }
+  /\.Chipset *=/ { split($0, q, "\""); chip = q[2] }
+  /\.AblSign *=/ { sign = $0; gsub(/[^0-9]/, "", sign) }
+  {
+    line = $0
+    while (match(line, /SOC_ABL_[A-Z0-9_]+/)) {
+      flags = flags (flags == "" ? "" : " ") substr(line, RSTART, RLENGTH)
+      line = substr(line, RSTART + RLENGTH)
+    }
+  }
+  /^  \},/ {
+    if (chip == "") { print "a SoC in Core/Soc.c has no Chipset" > "/dev/stderr"; exit 1 }
+    settings = sign "|" flags
+    if (chip in seen && seen[chip] != settings) {
+      print "the " chip " SoCs in Core/Soc.c have different ABL settings" > "/dev/stderr"; exit 1
+    }
+    if (!(chip in seen)) print chip "|" settings
+    seen[chip] = settings
+  }
+' Core/Soc.c) || exit 1
+CHIPSETS=$(echo "$SOCS" | cut -d'|' -f1 | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
 
 usage() {
   echo "usage: ./build.sh <chipset...|all> [--clean]" >&2
@@ -29,26 +59,24 @@ usage() {
   exit 1
 }
 
-# Per-chipset settings, as in Qualcomm's make_abl.sh: signing version,
-# protected VM firmware, whether XBL has the kernel protocol (SDM845's
-# doesn't), whether to bundle edk2's USB host stack (where XBL has none),
-# extra ABL make parameters, and extra program features.
+# Sets SIGN, PVMFW, KERNEL_PROTOCOL, BUNDLED_USB and ABL_EXTRA for chipset
+# $1.
 chipset() {
-  SIGN=-v7 PVMFW=true KERNEL_PROTOCOL=1 BUNDLED_USB=0 ABL_EXTRA="" OWN=""
-  case $1 in
-    q7790) OWN=park-display ;;
-    sdm845) SIGN=-v5 PVMFW=false KERNEL_PROTOCOL=0 OWN=loader-quirks ;;
-    sm4450) OWN=sdcc-sm4450 ;;
-    sm6115) SIGN=-v6 PVMFW=false BUNDLED_USB=1 ABL_EXTRA=TARGET_SOC_SM6115=1 OWN=loader-quirks ;;
-    sm6450) OWN=sdcc-sm6450 ;;
-    sm7675) OWN=sdcc-sm7675 ;;
-    sm8475) PVMFW=false ;;
-    sm8550) ;;
-    sm8650) OWN=park-display ;;
-    sm8750) OWN=park-display ;;
-    sm8250) SIGN=-v6 PVMFW=false ;;
-    *) echo "unknown chipset $1" >&2; usage ;;
-  esac
+  local line sign flags flag
+  SIGN=-v7 PVMFW=true KERNEL_PROTOCOL=1 BUNDLED_USB=0 ABL_EXTRA=""
+  line=$(echo "$SOCS" | awk -F'|' -v c="$1" '$1 == c { print; exit }')
+  [ -n "$line" ] || { echo "unknown chipset $1" >&2; usage; }
+  IFS='|' read -r _ sign flags <<< "$line"
+  [ "$sign" = 0 ] || SIGN=-v$sign
+  for flag in $flags; do
+    case $flag in
+      SOC_ABL_NO_PVMFW) PVMFW=false ;;
+      SOC_ABL_NO_KERNEL_PROTOCOL) KERNEL_PROTOCOL=0 ;;
+      SOC_ABL_BUNDLED_USB) BUNDLED_USB=1 ;;
+      SOC_ABL_TARGET_SM6115) ABL_EXTRA=TARGET_SOC_SM6115=1 ;;
+      *) echo "build.sh doesn't know $flag for $1 in Core/Soc.c" >&2; exit 1 ;;
+    esac
+  done
 }
 
 CLEAN=0 ASKED=()
@@ -115,16 +143,12 @@ export ABL_CLEAN=$CLEAN
 "
 for soc in "${ASKED[@]}"; do
   chipset "$soc"
-  features=""
-  for f in $OWN; do
-    features="${features:+$features,}$f"
-  done
   params=("${COMMON[@]}" "PVMFW_ENABLED=$PVMFW" "DISABLE_KERNEL_PROTOCOL=$((1 - KERNEL_PROTOCOL))")
   [ "$BUNDLED_USB" = 1 ] && params+=(ABL_USB_HOST_BUNDLED_STACK=1)
   [ -n "$ABL_EXTRA" ] && params+=("$ABL_EXTRA")
   quoted=$(printf " '%s'" "${params[@]}")
-  SCRIPT+="echo \"Building the program for $soc (${features:-no extra features})\"
-make -s -C /openabl FEATURES='$features' OBJ=build/obj-abl OUT=build/menu/$soc || { echo \"ERROR: the program didn't build for $soc.\"; exit 1; }
+  SCRIPT+="echo \"Building the program for $soc\"
+make -s -C /openabl OBJ=build/obj-abl OUT=build/menu/$soc || { echo \"ERROR: the program didn't build for $soc.\"; exit 1; }
 build $soc /openabl/build/menu/$soc/openabl-menu.efi $SIGN$quoted || exit 1
 "
 done

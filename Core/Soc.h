@@ -34,9 +34,26 @@
 #define SOC_QUIRK_FAT_CACHE (1u << 2)
 // The stock ABL passes Android the display id (SM8750).
 #define SOC_QUIRK_DISPLAY_ID (1u << 3)
+// XBL workarounds OS loaders need: EfiLoaderCode made executable, and
+// SetVirtualAddressMap refused where XBL lacks it (Efi/Handover.c).
+#define SOC_QUIRK_LOADER (1u << 4)
+// The display is set on before the boot, and off at ExitBootServices when
+// no devicetree was seen, as LinuxLoader did (Efi/DisplayHandover.c).
+#define SOC_QUIRK_PARK_DISPLAY (1u << 5)
 
-// SdccDxe builds that need more than the S18R patch. Each is patched only
-// when its FEATURES part (sdcc-sm4450, sdcc-sm6450, sdcc-sm7675) is built.
+// How build.sh builds the ABL for a SoC (Scripts/abl.sh parameters).
+
+// No protected VM firmware (PVMFW_ENABLED=false).
+#define SOC_ABL_NO_PVMFW (1u << 0)
+// XBL has no kernel protocol (DISABLE_KERNEL_PROTOCOL=1).
+#define SOC_ABL_NO_KERNEL_PROTOCOL (1u << 1)
+// Bundle edk2's USB host stack, as XBL has none
+// (ABL_USB_HOST_BUNDLED_STACK=1).
+#define SOC_ABL_BUNDLED_USB (1u << 2)
+// TARGET_SOC_SM6115=1.
+#define SOC_ABL_TARGET_SM6115 (1u << 3)
+
+// SdccDxe builds that need more than the S18R patch.
 typedef enum {
   SOC_SDCC_STOCK,
   SOC_SDCC_SM4450,
@@ -61,6 +78,13 @@ typedef struct _SOC_INFO {
   // SOC_QUIRK_* flags.
   UINT32   Quirks;
   SOC_SDCC Sdcc;
+  // The chipset build.sh builds the ABL for this SoC as. SoCs with the same
+  // chipset have the same AblSign and Abl.
+  CONST CHAR8 *Chipset;
+  // The ABL's signing version (qtestsign -v5, -v6 or -v7), or 0 for 7.
+  UINT8 AblSign;
+  // SOC_ABL_* flags.
+  UINT32 Abl;
 } SOC_INFO;
 
 // The SoC with ChipInfo id Id, or NULL.
