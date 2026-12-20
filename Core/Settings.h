@@ -148,6 +148,10 @@ typedef struct _SETTINGS {
 // The last firmware update attempt (FW_UPDATE_RECORD_SIZE bytes, see
 // Core/FwUpdate.h), for the ESRT. Not one-off: the next attempt replaces it.
 #define SETTINGS_FLAG_LAST_FIRMWARE_UPDATE "LastFirmwareUpdate"
+// The runtime variable file's Id (Le64) and Generation (Le32), see
+// Core/VarStore.h. It isn't one-off. The Generation goes up each time a
+// file is applied.
+#define SETTINGS_FLAG_VAR_FILE "VarFile"
 
 // Rules
 

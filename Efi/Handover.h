@@ -23,8 +23,8 @@
 #include "Efi/Serial.h"
 
 typedef struct _HANDOVER_PREPARE {
-  // Drive the image comes from, searched for the model's devicetree. May be
-  // NULL.
+  // Drive the image comes from, searched for the model's devicetree and
+  // given the runtime variable file. May be NULL.
   EFI_HANDLE Fs;
   // The image brings its own devicetree.
   BOOLEAN OwnDevicetree;
@@ -38,10 +38,19 @@ typedef struct _HANDOVER_PREPARE {
   CONST CHAR8 *Version;
 } HANDOVER_PREPARE;
 
-// Called just before an image starts: installs EFI_DT_FIXUP_PROTOCOL, the
-// ESRT, the runtime properties table where the chip needs one and the
-// model's devicetree from Fs unless the image brings its own, and frees
-// XBL's kernel staging region until HandoverBootReturned.
+// Starts the runtime variable driver and creates its file on Fs, once.
+// HandoverPrepare does the same if this hasn't run.
+VOID
+HandoverVariables (
+  IN EFI_HANDLE Fs OPTIONAL,
+  IN LOG_SINK   Log
+);
+
+// Called just before an image starts. It starts the runtime variable driver
+// if HandoverVariables hasn't, installs EFI_DT_FIXUP_PROTOCOL, the ESRT, the
+// runtime properties table where the chip needs one and the model's
+// devicetree from Fs unless the image brings its own, and frees XBL's kernel
+// staging region until HandoverBootReturned.
 VOID
 HandoverPrepare (
   IN CONST HANDOVER_PREPARE *Prepare,

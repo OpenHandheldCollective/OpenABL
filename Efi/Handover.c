@@ -31,6 +31,7 @@
 #include "Efi/Dxe.h"
 #include "Efi/Models.h"
 #include "Efi/Qcom.h"
+#include "Efi/RtVars.h"
 #include "Efi/Splash.h"
 
 #define PAGE 4096ull
@@ -401,25 +402,27 @@ ReserveCarveouts (IN LOG_SINK Log)
   }
 }
 
-// Allocates Pages pages of Type outside the carveouts, as high as possible.
-// AllocateAnyPages would take them from XBL's area for the type, which can
-// lie in a carveout where ReserveCarveouts doesn't reach (on SM6115 in the
-// ADSP's).
+// Allocates Pages pages of Type outside the carveouts, as high as possible,
+// aligned to Align, a power of two of at least a page. AllocateAnyPages
+// would take them from XBL's area for the type, which can lie in a carveout
+// ReserveCarveouts doesn't reach.
 STATIC EFI_STATUS
 AllocateOutsideCarveouts (
   IN EFI_MEMORY_TYPE        Type,
   IN UINTN                  Pages,
+  IN UINT64                 Align,
   OUT EFI_PHYSICAL_ADDRESS *Out
 )
 {
-  CONST CARVEOUTS_TABLE *Table = ChipCarveouts ();
-  UINT64                 Bytes = (UINT64)Pages * PAGE;
-  UINT64                 Best  = 0;
+  CONST CARVEOUTS_TABLE *Table   = ChipCarveouts ();
+  UINTN                  Regions = Table ? Table->Count : 0;
+  UINT64                 Bytes   = (UINT64)Pages * PAGE;
+  UINT64                 Best    = 0;
   UINTN                  Count;
   UINTN                  DescriptorSize;
   UINT8                 *Map;
 
-  if (!Table) {
+  if (!Table && Align <= PAGE) {
     return gBS->AllocatePages (AllocateAnyPages, Type, Pages, Out);
   }
   Map = MemoryMapGet (&Count, &DescriptorSize);
@@ -428,7 +431,7 @@ AllocateOutsideCarveouts (
       MEMORY_MAP_AT (Map, DescriptorSize, Index);
     UINT64 Start = Descriptor->PhysicalStart;
     UINT64 End   = Start + Descriptor->NumberOfPages * PAGE;
-    UINT64 At    = End >= Start + Bytes ? End - Bytes : 0;
+    UINT64 At    = End >= Start + Bytes ? (End - Bytes) & ~(Align - 1) : 0;
 
     if (Descriptor->Type != EfiConventionalMemory || End < Start + Bytes) {
       continue;
@@ -436,12 +439,12 @@ AllocateOutsideCarveouts (
     // Move below each carveout it overlaps, until it fits.
     for (BOOLEAN Moved = TRUE; Moved && At >= Start;) {
       Moved = FALSE;
-      for (UINTN Region = 0; Region < Table->Count; Region++) {
+      for (UINTN Region = 0; Region < Regions; Region++) {
         UINT64 Base = Table->Regions[Region].Base;
         UINT64 Top  = Base + Table->Regions[Region].Len;
 
         if (At < Top && At + Bytes > Base) {
-          At    = Base >= Bytes ? (Base - Bytes) / PAGE * PAGE : 0;
+          At    = Base >= Bytes ? (Base - Bytes) & ~(Align - 1) : 0;
           Moved = TRUE;
         }
       }
@@ -505,7 +508,7 @@ InstallTable (
   EFI_PHYSICAL_ADDRESS Page = 0;
 
   if (!*Kept) {
-    if (AllocateOutsideCarveouts (EfiACPIReclaimMemory, 1, &Page) !=
+    if (AllocateOutsideCarveouts (EfiACPIReclaimMemory, 1, PAGE, &Page) !=
         EFI_SUCCESS) {
       return EFI_OUT_OF_RESOURCES;
     }
@@ -513,6 +516,95 @@ InstallTable (
   }
   CopyMem (*Kept, Data, Size);
   return gBS->InstallConfigurationTable (Guid, *Kept);
+}
+
+// Runtime variables
+//
+// Efi/RtVars replaces XBL's variable services, which return EFI_UNSUPPORTED
+// after ExitBootServices. Code, data and store share one runtime code
+// allocation, 64 KiB aligned so an OS with 64 KiB pages maps it alone.
+
+#define RT_VARS_ALIGN ((UINT64)64 << 10)
+
+// Clears XN on [Base, Base + Size) if the firmware set it. FALSE if it stays
+// XN or the page tables can't be read.
+STATIC BOOLEAN
+RuntimeCodeExecutable (
+  IN EFI_PHYSICAL_ADDRESS Base,
+  IN UINTN                Size,
+  IN LOG_SINK             Log
+)
+{
+  PAGE_TABLE Table;
+  BOOLEAN    Xn;
+
+  if (!Tables (&Table) || !PageTableIsXn (&Table, Base, &Xn)) {
+    LogLine (Log, "variables: the runtime driver's mapping not found");
+    return FALSE;
+  }
+  if (!Xn) {
+    return TRUE;
+  }
+  PageTableClearXn (&Table, Base, Base + Size);
+  Invalidate (Table.El2);
+  if (!PageTableIsXn (&Table, Base, &Xn) || Xn) {
+    LogLine (Log, "variables: the runtime driver's memory stays execute-never");
+    return FALSE;
+  }
+  LogLine (Log, "variables: the runtime driver's memory made executable");
+  return TRUE;
+}
+
+STATIC VOID
+RuntimeVariables (
+  IN EFI_HANDLE Fs OPTIONAL,
+  IN LOG_SINK   Log
+)
+{
+  UINTN                Pages = RtVarsPages ();
+  EFI_PHYSICAL_ADDRESS Base  = 0;
+  EFI_STATUS           Status;
+
+  // Not where none of XBL's runtime services work. Linux would still map
+  // XBL's runtime code, which can sit in a carveout.
+  if (SocRuntimeGaps (ChipId ()) == UEFI_RT_ALL) {
+    LogLine (
+      Log, "variables: none for the OS (this chip's runtime services are "
+           "unusable)"
+    );
+    return;
+  }
+  if (!RtVarsInstalled ()) {
+    if (!Pages) {
+      LogLine (Log, "variables: the runtime driver image is damaged");
+      return;
+    }
+    Status = AllocateOutsideCarveouts (
+      EfiRuntimeServicesCode, Pages, RT_VARS_ALIGN, &Base
+    );
+    if (Status != EFI_SUCCESS) {
+      LogPrint (
+        Log, "variables: no memory for the runtime driver: %s",
+        STATUS_STR (Status)
+      );
+      return;
+    }
+    if (!RuntimeCodeExecutable (Base, Pages * PAGE, Log) ||
+        RtVarsInstall (Base, Pages * PAGE, Log) != EFI_SUCCESS) {
+      gBS->FreePages (Base, Pages);
+      return;
+    }
+  }
+  RtVarsFileEnsure (Fs, Log);
+}
+
+VOID
+HandoverVariables (
+  IN EFI_HANDLE Fs OPTIONAL,
+  IN LOG_SINK   Log
+)
+{
+  RuntimeVariables (Fs, Log);
 }
 
 STATIC VOID
@@ -533,7 +625,13 @@ FirmwareTables (
   OABL_BUFFER  Last        = {0};
   EFI_STATUS   Status;
 
-  if (Gaps) {
+  // The driver's variable services work at runtime, so drop those gaps.
+  if (RtVarsInstalled ()) {
+    Gaps &= ~(UINT32)(UEFI_RT_GET_VARIABLE | UEFI_RT_GET_NEXT_VARIABLE_NAME |
+                      UEFI_RT_SET_VARIABLE | UEFI_RT_QUERY_VARIABLE_INFO);
+  }
+  // Still installed with no gaps left, as an earlier boot's table lists some.
+  if (Gaps || RtKept) {
     UefiRtPropertiesTable (UEFI_RT_ALL & ~Gaps, Rt);
     Status = InstallTable (&mRtPropertiesGuid, Rt, sizeof (Rt), &RtKept);
     LogPrint (
@@ -634,6 +732,7 @@ HandoverPrepare (
   DisplayHandoverReset ();
   DtFixupInstall (Log);
   ReserveCarveouts (Log);
+  RuntimeVariables (Prepare->Fs, Log);
   FirmwareTables (Prepare->Version, Log);
   if (Prepare->Vm) {
     HandoverHypUartOff ();
@@ -737,7 +836,7 @@ HandoverInstallDevicetree (
   }
   DisplayHandoverKeepSplash (SplashHandOver (Blob.Data, Blob.Len, Log));
   Pages = (Blob.Len + PAGE - 1) / PAGE;
-  if (AllocateOutsideCarveouts (EfiACPIReclaimMemory, Pages, &Memory) !=
+  if (AllocateOutsideCarveouts (EfiACPIReclaimMemory, Pages, PAGE, &Memory) !=
       EFI_SUCCESS) {
     BufferFree (&Blob);
     return "out of memory for the devicetree";
