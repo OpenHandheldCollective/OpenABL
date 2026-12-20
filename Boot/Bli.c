@@ -212,6 +212,10 @@ BliReport (IN CONST BLI_STARTED *Started)
   for (UINTN Index = 0; Index < Started->EntryCount && Ok; Index++) {
     Ok = Utf16 (&List, Started->Entries[Index]);
   }
+  // systemd only accepts a one-shot entry the loader lists.
+  if (Ok) {
+    Ok = Utf16 (&List, BLI_ENTRY_ANDROID);
+  }
   if (Ok) {
     SetRaw ("LoaderEntries", List.Data, List.Len);
   }

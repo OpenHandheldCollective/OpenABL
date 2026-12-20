@@ -98,6 +98,12 @@ set-timeout`) overrides it, and `LoaderConfigTimeoutOneShot` (`systemctl
 reboot --boot-loader-menu=`) overrides both for one boot and always shows
 the entries. A `LoaderEntryOneShot` entry boots at once.
 
+The entries reported to the OS also include `auto-android`, so
+`systemctl reboot --boot-loader-entry=auto-android` boots Android once and
+the next boot goes back to the boot mode. It is listed only when OpenABL
+started a boot entry itself, not GRUB, systemd-boot or another EFI loader.
+Volume Up's *Linux (external)* boot wins over it.
+
 - Kernels are started through their EFI stub (gzip-compressed kernels are
   decompressed first), with their initrds and either the entry's devicetree
   or the selected device model's.

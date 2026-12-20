@@ -22,6 +22,10 @@
 // 4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
 extern EFI_GUID gBliVendor;
 
+// An extra LoaderEntries id that boots Android once when the OS asks for it
+// as LoaderEntryOneShot (systemctl reboot --boot-loader-entry=auto-android).
+#define BLI_ENTRY_ANDROID "auto-android"
+
 // LoaderFeatures bits, as systemd's EFI_LOADER_FEATURE_* values.
 #define BLI_FEATURE_CONFIG_TIMEOUT_ONE_SHOT ((UINT64)1 << 1)
 #define BLI_FEATURE_ENTRY_DEFAULT           ((UINT64)1 << 2)

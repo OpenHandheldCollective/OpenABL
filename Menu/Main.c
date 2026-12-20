@@ -759,6 +759,22 @@ EntriesBeforeBoot (
   return End.Kind != MENU_END_OPEN_MENU;
 }
 
+// Returns TRUE if the OS asked for one Android boot (LoaderEntryOneShot is
+// BLI_ENTRY_ANDROID), clearing the request. Any other entry is left for
+// the Linux boot.
+STATIC BOOLEAN
+AndroidOneShot (VOID)
+{
+  CHAR8  *OneShot = BliGet ("LoaderEntryOneShot");
+  BOOLEAN Android = OneShot && AsciiStrEq (OneShot, BLI_ENTRY_ANDROID);
+
+  FreePool (OneShot);
+  if (Android) {
+    FreePool (BliTake ("LoaderEntryOneShot"));
+  }
+  return Android;
+}
+
 // Uninstall CFW made Android the boot mode so recovery could wipe Android's
 // data, and flagged it. On the first boot that isn't recovery's (the restart
 // out of it) Linux becomes the boot mode again, and this boot follows it.
@@ -896,6 +912,16 @@ RunBoot (
   }
   LinuxAfterRecovery (Host, State, Charger);
   Alt = State->AltVolumeBoot;
+  // Cleared on any boot that gets this far, so it can't turn up on a later
+  // one. A held Volume Up's alternate boot still wins.
+  if (AndroidOneShot ()) {
+    if (Alt) {
+      MenuLog ("Android once: skipped for the Volume Up boot");
+    } else {
+      MenuLog ("Android once: asked for by the OS");
+      State->StartAndroid = TRUE;
+    }
+  }
   if ((State->StartAndroid || Charger) && !Alt) {
     BOOLEAN Recovery = BootDecisionRecovery (
       &Start, State->Settings.BootMode == BOOT_MODE_ANDROID
