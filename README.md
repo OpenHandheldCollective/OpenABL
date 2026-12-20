@@ -102,7 +102,9 @@ before Linux boots:
 As in systemd-boot, the `LoaderConfigTimeout` variable (`bootctl
 set-timeout`) overrides it, and `LoaderConfigTimeoutOneShot` (`systemctl
 reboot --boot-loader-menu=`) overrides both for one boot and always shows
-the entries. A `LoaderEntryOneShot` entry boots at once.
+the entries. A `LoaderEntryOneShot` entry boots at once, and so does a
+default boot file that comes first in the order above: none of the
+timeouts apply, and `LoaderConfigTimeoutOneShot` is left for it.
 
 - Kernels are started through their EFI stub (gzip-compressed kernels are
   decompressed first), with their initrds and either the entry's devicetree

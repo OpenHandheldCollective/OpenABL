@@ -498,6 +498,7 @@ BootManagerPlan (
   IN CONST BOOT_MANAGER        *Manager,
   IN CONST BOOT_ENTRIES_VOLUME *Volumes,
   IN UINTN                      VolumeCount,
+  IN BOOLEAN                    Peek,
   OUT BOOT_MANAGER_TARGETS     *Out
 )
 {
@@ -512,12 +513,15 @@ BootManagerPlan (
     UINT16 Next = ReadLe16 (Data.Data);
 
     // The boot manager deletes BootNext before trying it.
-    DeleteVariable ("BootNext", &gEfiGlobalVariableGuid);
+    if (!Peek) {
+      DeleteVariable ("BootNext", &gEfiGlobalVariableGuid);
+    }
     SerialLog ("BootNext = Boot%04X", (UINT32)Next);
     ResolveOption (Manager, Next, Volumes, VolumeCount, Out);
   }
   BufferFree (&Data);
-  Wanted = BliTake ("LoaderEntryOneShot");
+  Wanted =
+    Peek ? BliGet ("LoaderEntryOneShot") : BliTake ("LoaderEntryOneShot");
   if (Wanted) {
     FindEntry (Volumes, VolumeCount, IdIs, Wanted, Out);
   }
