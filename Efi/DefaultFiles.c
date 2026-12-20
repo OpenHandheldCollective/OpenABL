@@ -57,15 +57,20 @@ Load (
   return gBS->LoadImage (FALSE, gImageHandle, Path, NULL, 0, Image);
 }
 
-CONST CHAR8 *
-DefaultFilesFind (IN EFI_HANDLE Fs)
+BOOLEAN
+DefaultFilesFind (
+  IN EFI_HANDLE     Fs,
+  OUT DEFAULT_FILE *Out
+)
 {
   OABL_BUFFER Probe = {0};
   BOOLEAN     Found;
 
+  *Out = (DEFAULT_FILE){0};
   for (UINTN Index = 0; Index < PATHS; Index++) {
     if (FilesExists (Fs, gDefaultFilesPaths[Index])) {
-      return gDefaultFilesPaths[Index];
+      Out->Path = gDefaultFilesPaths[Index];
+      return TRUE;
     }
   }
   // One byte shows the file is there without reading it all.
@@ -73,60 +78,50 @@ DefaultFilesFind (IN EFI_HANDLE Fs)
     Found = RawFatReadRange (Fs, gDefaultFilesPaths[Index], 0, 1, &Probe);
     BufferFree (&Probe);
     if (Found) {
-      return gDefaultFilesPaths[Index];
+      *Out = (DEFAULT_FILE){.Path = gDefaultFilesPaths[Index], .Raw = TRUE};
+      return TRUE;
     }
   }
-  return NULL;
+  return FALSE;
 }
 
 BOOLEAN
 DefaultFilesLoad (
-  IN EFI_HANDLE     Fs,
-  IN LOG_SINK       Log,
-  OUT EFI_HANDLE   *Image,
-  OUT CONST CHAR8 **Path OPTIONAL
+  IN EFI_HANDLE          Fs,
+  IN CONST DEFAULT_FILE *File,
+  IN LOG_SINK            Log,
+  OUT EFI_HANDLE        *Image
 )
 {
-  OABL_BUFFER  Buffer     = {0};
-  OABL_BUFFER  DrivePath  = {0};
-  OABL_BUFFER  FileNode   = {0};
-  OABL_BUFFER  FullPath   = {0};
-  BOOLEAN      HaveBuffer = FALSE;
-  BOOLEAN      Loaded     = FALSE;
-  CONST CHAR8 *Found      = NULL;
-  EFI_STATUS   Status;
+  OABL_BUFFER Buffer     = {0};
+  OABL_BUFFER DrivePath  = {0};
+  OABL_BUFFER FileNode   = {0};
+  OABL_BUFFER FullPath   = {0};
+  BOOLEAN     HaveBuffer = FALSE;
+  BOOLEAN     Loaded     = FALSE;
+  EFI_STATUS  Status;
 
   *Image = NULL;
-  if (Path) {
-    *Path = NULL;
+  if (!File->Path) {
+    return FALSE;
   }
-  // Look through the file system first, then read FAT32 directly.
-  for (UINTN Index = 0; Index < PATHS && !Found; Index++) {
-    if (FilesExists (Fs, gDefaultFilesPaths[Index])) {
-      Found = gDefaultFilesPaths[Index];
-    }
-  }
-  if (!Found) {
-    for (UINTN Index = 0; Index < PATHS && !Found; Index++) {
-      if (ReadRaw (Fs, gDefaultFilesPaths[Index], &Buffer)) {
-        Found      = gDefaultFilesPaths[Index];
-        HaveBuffer = TRUE;
-      }
-    }
-    if (!Found) {
+  if (File->Raw) {
+    if (!ReadRaw (Fs, File->Path, &Buffer)) {
+      SAY (Log, "%s won't read straight off FAT32", File->Path);
       return FALSE;
     }
-    SAY (Log, "%s readable only straight off FAT32", Found);
+    HaveBuffer = TRUE;
+    SAY (Log, "%s readable only straight off FAT32", File->Path);
   }
   if (!PathsHandlePath (Fs, &DrivePath) ||
-      !UefiFilePathNode (Found, &FileNode) ||
+      !UefiFilePathNode (File->Path, &FileNode) ||
       !UefiJoin (
         (OABL_BYTES[]){BufferBytes (&DrivePath), BufferBytes (&FileNode)}, 2,
         &FullPath
       )) {
     goto Done;
   }
-  SAY (Log, "loading %s", Found);
+  SAY (Log, "loading %s", File->Path);
   Status = Load (FullPath.Data, HaveBuffer ? &Buffer : NULL, Image);
   if (Status != EFI_SUCCESS) {
     // XBL's FAT driver, or the earlier raw copy, failed. Read it again
@@ -136,16 +131,13 @@ DefaultFilesLoad (
       STATUS_STR (Status)
     );
     BufferFree (&Buffer);
-    HaveBuffer = ReadRaw (Fs, Found, &Buffer);
+    HaveBuffer = ReadRaw (Fs, File->Path, &Buffer);
     if (!HaveBuffer || Load (FullPath.Data, &Buffer, Image) != EFI_SUCCESS) {
       SAY (Log, "no luck straight off FAT32 either");
       goto Done;
     }
   }
   Loaded = TRUE;
-  if (Path) {
-    *Path = Found;
-  }
 Done:
   BufferFree (&Buffer);
   BufferFree (&DrivePath);
@@ -156,34 +148,28 @@ Done:
 
 DEFAULT_FILES_OUTCOME
 DefaultFilesBoot (
-  IN CONST EFI_HANDLE         *Drives,
-  IN UINTN                     Count,
+  IN EFI_HANDLE                Fs,
+  IN CONST DEFAULT_FILE       *File,
   IN CONST DEFAULT_FILES_HOST *Host,
   OUT EFI_STATUS              *Returned OPTIONAL
 )
 {
-  LOG_SINK Log = {Host->Log, Host->Ctx};
+  LOG_SINK   Log = {Host->Log, Host->Ctx};
+  EFI_HANDLE Image;
+  EFI_STATUS Status;
 
-  for (UINTN Index = 0; Index < Count; Index++) {
-    EFI_HANDLE   Fs = Drives[Index];
-    EFI_HANDLE   Image;
-    CONST CHAR8 *Path;
-    EFI_STATUS   Status;
-
-    if (!DefaultFilesLoad (Fs, Log, &Image, &Path)) {
-      continue;
-    }
-    Host->BeforeStart (Host->Ctx, Fs);
-    Status = StartImageFreeExitData (Image);
-    Host->AfterReturn (Host->Ctx);
-    if (EFI_ERROR (Status)) {
-      (VOID)gBS->UnloadImage (Image);
-    }
-    SAY (Log, "%s returned: %s", Path, STATUS_STR (Status));
-    if (Returned) {
-      *Returned = Status;
-    }
-    return DEFAULT_FILES_OUTCOME_RETURNED;
+  if (!DefaultFilesLoad (Fs, File, Log, &Image)) {
+    return DEFAULT_FILES_OUTCOME_NOT_FOUND;
   }
-  return DEFAULT_FILES_OUTCOME_NOT_FOUND;
+  Host->BeforeStart (Host->Ctx, Fs);
+  Status = StartImageFreeExitData (Image);
+  Host->AfterReturn (Host->Ctx);
+  if (EFI_ERROR (Status)) {
+    (VOID)gBS->UnloadImage (Image);
+  }
+  SAY (Log, "%s returned: %s", File->Path, STATUS_STR (Status));
+  if (Returned) {
+    *Returned = Status;
+  }
+  return DEFAULT_FILES_OUTCOME_RETURNED;
 }

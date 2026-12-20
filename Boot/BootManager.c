@@ -153,8 +153,8 @@ DefaultFile (
   OABL_BUFFER                Path  = {0};
   UINTN                      Start = Out->Count;
 
-  if (V->DefaultFile) {
-    if (UefiFilePathNode (V->DefaultFile, &Node) &&
+  if (V->DefaultFile.Path) {
+    if (UefiFilePathNode (V->DefaultFile.Path, &Node) &&
         UefiJoin (
           (OABL_BYTES[]){BufferBytes (&V->Dev), BufferBytes (&Node)}, 2, &Path
         )) {

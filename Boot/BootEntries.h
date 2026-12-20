@@ -7,9 +7,10 @@
   BootEntries - finds what each filesystem offers to boot.
 
   Every FAT filesystem is searched for Boot Loader Specification entries and
-  UKIs (sorted as systemd-boot sorts them), and for the default file
-  \EFI\BOOT\BOOTAA64.EFI. Removable media come first, so an SD card or USB
-  drive overrides internal storage.
+  UKIs (sorted as systemd-boot sorts them), loader.conf, and the default
+  file \EFI\BOOT\BOOTAA64.EFI, in one pass. The scan is shared: the menu
+  timeout, Boot entries and the boot itself all read it, and a drive is
+  read again only after BootEntriesForget or when its media changes.
 */
 
 #ifndef __BOOT_BOOT_ENTRIES_H__
@@ -21,7 +22,9 @@
 
 #include "Base/Buffer.h"
 #include "Base/Text.h"
+#include "Core/Bls.h"
 #include "Core/BootEntry.h"
+#include "Efi/DefaultFiles.h"
 
 // One filesystem and its boot entries. Owns all its members.
 typedef struct _BOOT_ENTRIES_VOLUME {
@@ -35,12 +38,18 @@ typedef struct _BOOT_ENTRIES_VOLUME {
   CHAR8 *PartUuid;
   // GPT partition name, such as "ROCKNIX", or NULL.
   CHAR8 *PartName;
-  // The default file's path, \EFI\BOOT\BOOTAA64.EFI or BOOTARM.EFI, as
-  // DefaultFilesFind finds it, if it is not our own image. NULL if there is
-  // none, or without DefaultFiles. Not owned.
-  CONST CHAR8 *DefaultFile;
+  // The default file, \EFI\BOOT\BOOTAA64.EFI or BOOTARM.EFI. Its Path is
+  // NULL if there is none.
+  DEFAULT_FILE DefaultFile;
   // loader.conf's default pattern, or NULL.
   CHAR8 *LoaderDefault;
+  // loader.conf's timeout, if it has a valid one.
+  BOOLEAN  HasTimeout;
+  BLS_MENU TimeoutMenu;
+  UINT32   TimeoutSeconds;
+  // The media id when scanned, to see the media change.
+  BOOLEAN HasMediaId;
+  UINT32  MediaId;
   // Entries in boot order: the default first, then menu order, with
   // entries that have no tries left at the end.
   BOOT_ENTRY_LIST Entries;
@@ -64,20 +73,28 @@ BootEntriesVolumeFree (IN OUT BOOT_ENTRIES_VOLUME *V);
 VOID
 BootEntriesVolumesFree (IN OUT BOOT_ENTRIES_VOLUMES *Volumes);
 
-// Scans every filesystem into Out, removable media first. With HasOnly,
-// scans only the OnlyCount handles in Only, in that order. OwnImage is our
-// own device path, so our file is not taken for a default file. With
-// DefaultFiles, each drive's default file (\EFI\BOOT\BOOTAA64.EFI) is
-// looked for too.
+// Gets the scan of Drives, in that order, into Out, scanning only the
+// drives the shared scan doesn't hold yet. Drives without a device path are
+// left out. Out holds copies whose members the shared scan owns: booting
+// may update an entry through them (boot counting), and they stay valid
+// until a later BootEntriesScan scans a drive again. Free Out with VecFree,
+// never BootEntriesVolumesFree.
 VOID
-BootEntriesDiscover (
-  IN OABL_BYTES             OwnImage,
-  IN BOOLEAN                HasOnly,
-  IN CONST EFI_HANDLE      *Only OPTIONAL,
-  IN UINTN                  OnlyCount,
-  IN BOOLEAN                DefaultFiles,
+BootEntriesScan (
+  IN CONST EFI_HANDLE      *Drives,
+  IN UINTN                  Count,
   OUT BOOT_ENTRIES_VOLUMES *Out
 );
+
+// BootEntriesScan of every filesystem, removable media first and firmware
+// order within each group.
+VOID
+BootEntriesScanAll (OUT BOOT_ENTRIES_VOLUMES *Out);
+
+// Marks the shared scan out of date, as after the drives may have been
+// written. The next BootEntriesScan reads every drive again.
+VOID
+BootEntriesForget (VOID);
 
 // Entry Entry of drive Volume.
 typedef struct _BOOT_ENTRIES_REF {

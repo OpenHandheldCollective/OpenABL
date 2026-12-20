@@ -229,27 +229,26 @@ UkiEntries (
   FilesEntriesFree (&List);
 }
 
-// Lists everything bootable on one filesystem, in boot order. Gets
-// loader.conf's default pattern, or NULL.
+// Lists everything bootable on V's filesystem into V->Entries, in boot
+// order, and reads loader.conf's default pattern and timeout, once.
 STATIC VOID
-Scan (
-  IN EFI_HANDLE           Fs,
-  IN OUT BOOT_ENTRY_LIST *Out,
-  OUT CHAR8             **Pattern
-)
+Scan (IN OUT BOOT_ENTRIES_VOLUME *V)
 {
-  CHAR8 *Conf;
-  UINTN  Default;
+  BOOT_ENTRY_LIST *Out = &V->Entries;
+  CHAR8           *Conf;
+  UINTN            Default;
 
-  *Pattern = NULL;
-  Type1Entries (Fs, Out);
-  UkiEntries (Fs, Out);
+  Type1Entries (V->Fs, Out);
+  UkiEntries (V->Fs, Out);
   BlsSort (Out->Items, Out->Count);
-  Conf = FilesReadText (Fs, BLS_LOADER_CONF, TEXT_LIMIT);
+  Conf = FilesReadText (V->Fs, BLS_LOADER_CONF, TEXT_LIMIT);
   if (Conf) {
-    *Pattern = BlsLoaderConfDefault (TextOf (Conf));
+    V->LoaderDefault = BlsLoaderConfDefault (TextOf (Conf));
+    V->HasTimeout    = BlsLoaderConfTimeout (
+      TextOf (Conf), &V->TimeoutMenu, &V->TimeoutSeconds
+    );
   }
-  if (BlsPickDefault (Out->Items, Out->Count, *Pattern, &Default)) {
+  if (BlsPickDefault (Out->Items, Out->Count, V->LoaderDefault, &Default)) {
     // Move the default to the front, keeping the others in order.
     BOOT_ENTRY Entry = Out->Items[Default];
 
@@ -273,87 +272,157 @@ RemovableFirst (
          !((CONST BOOT_ENTRIES_VOLUME *)B)->Removable;
 }
 
+// Gets Fs's media id. Returns FALSE if it has no BlockIo or no media.
+STATIC BOOLEAN
+MediaIdOf (
+  IN EFI_HANDLE Fs,
+  OUT UINT32   *Id
+)
+{
+  // Never open BlockIo exclusively. That would disconnect the filesystem
+  // above it.
+  EFI_BLOCK_IO_PROTOCOL *BlockIo = GetProtocol (Fs, &gEfiBlockIoProtocolGuid);
+
+  *Id = 0;
+  if (!BlockIo || !BlockIo->Media || !BlockIo->Media->MediaPresent) {
+    return FALSE;
+  }
+  *Id = BlockIo->Media->MediaId;
+  return TRUE;
+}
+
+// Scans drive Fs, the Index'th asked for, into *Out. Returns FALSE if it
+// has no device path.
+STATIC BOOLEAN
+ScanDrive (
+  IN EFI_HANDLE            Fs,
+  IN UINTN                 Index,
+  OUT BOOT_ENTRIES_VOLUME *Out
+)
+{
+  BOOT_ENTRIES_VOLUME V = {.Fs = Fs};
+
+  *Out = (BOOT_ENTRIES_VOLUME){0};
+  if (!PathsHandlePath (Fs, &V.Dev)) {
+    return FALSE;
+  }
+  V.HasMediaId = MediaIdOf (Fs, &V.MediaId);
+  Scan (&V);
+  DefaultFilesFind (Fs, &V.DefaultFile);
+  V.Name = FilesVolumeLabel (Fs);
+  if (!V.Name) {
+    V.Name = SPrintAlloc ("drive %zu", Index);
+  }
+  V.PartUuid  = PartUuid (&V.Dev);
+  V.PartName  = FilesPartitionName (Fs);
+  V.Removable = Removable (Fs);
+  SerialLog (
+    "volume %s (%s): %zu entr%s%s", V.Name, BootEntriesVolumeKind (&V),
+    V.Entries.Count, V.Entries.Count == 1 ? "y" : "ies",
+    V.DefaultFile.Path ? ", default file" : ""
+  );
+  for (UINTN Index2 = 0; Index2 < V.Entries.Count; Index2++) {
+    CONST BOOT_ENTRY *Entry = &V.Entries.Items[Index2];
+    CHAR8             Counter[64];
+
+    BlsCounterDebug (
+      Entry->HasCounter, Entry->Counter, Counter, sizeof (Counter)
+    );
+    SerialLog (
+      "  %s %s \"%s\" %s%s", BootEntrySourceDebug (Entry->Source), Entry->Id,
+      Entry->Title, Counter, BootEntryIsBad (Entry) ? " (bad)" : ""
+    );
+  }
+  *Out = V;
+  return TRUE;
+}
+
+// Returns TRUE if V's drive is still there with the same device path and
+// media, so its scan still holds.
+STATIC BOOLEAN
+StillCurrent (IN CONST BOOT_ENTRIES_VOLUME *V)
+{
+  OABL_BUFFER Dev = {0};
+  UINT32      Id;
+  BOOLEAN     Same;
+
+  if (!GetProtocol (V->Fs, &gEfiSimpleFileSystemProtocolGuid) ||
+      MediaIdOf (V->Fs, &Id) != V->HasMediaId ||
+      (V->HasMediaId && Id != V->MediaId)) {
+    return FALSE;
+  }
+  Same = PathsHandlePath (V->Fs, &Dev) && Dev.Len == V->Dev.Len &&
+         CompareMem (Dev.Data, V->Dev.Data, Dev.Len) == 0;
+  BufferFree (&Dev);
+  return Same;
+}
+
+// The shared scan: every drive scanned so far, and whether it is out of
+// date.
+STATIC BOOT_ENTRIES_VOLUMES mScan;
+STATIC BOOLEAN              mScanStale;
+
 VOID
-BootEntriesDiscover (
-  IN OABL_BYTES             OwnImage,
-  IN BOOLEAN                HasOnly,
-  IN CONST EFI_HANDLE      *Only OPTIONAL,
-  IN UINTN                  OnlyCount,
-  IN BOOLEAN                DefaultFiles,
+BootEntriesScan (
+  IN CONST EFI_HANDLE      *Drives,
+  IN UINTN                  Count,
   OUT BOOT_ENTRIES_VOLUMES *Out
 )
 {
-  EFI_HANDLE       *Firmware = NULL;
-  CONST EFI_HANDLE *Handles  = Only;
-  UINTN             Count    = OnlyCount;
-
   *Out = (BOOT_ENTRIES_VOLUMES){0};
-  if (!HasOnly) {
-    Count   = LocateHandles (&gEfiSimpleFileSystemProtocolGuid, &Firmware);
-    Handles = Firmware;
+  if (mScanStale) {
+    BootEntriesVolumesFree (&mScan);
+    mScanStale = FALSE;
   }
   for (UINTN Index = 0; Index < Count; Index++) {
-    EFI_HANDLE          Fs = Handles[Index];
-    BOOT_ENTRIES_VOLUME V  = {.Fs = Fs};
+    EFI_HANDLE          Fs = Drives[Index];
+    BOOT_ENTRIES_VOLUME V;
+    UINTN               At = 0;
 
-    if (!PathsHandlePath (Fs, &V.Dev)) {
-      continue;
+    while (At < mScan.Count && mScan.Items[At].Fs != Fs) {
+      At++;
     }
-    Scan (Fs, &V.Entries, &V.LoaderDefault);
-    if (DefaultFiles) {
-      CONST CHAR8 *File        = DefaultFilesFind (Fs);
-      OABL_BUFFER  FileNode    = {0};
-      OABL_BUFFER  DefaultPath = {0};
-
-      if (File && UefiFilePathNode (File, &FileNode) &&
-          UefiJoin (
-            (OABL_BYTES[]){BufferBytes (&V.Dev), BufferBytes (&FileNode)}, 2,
-            &DefaultPath
-          ) &&
-          !(OwnImage.Len &&
-            UefiSameNodes (
-              DefaultPath.Data, DefaultPath.Len, OwnImage.Ptr, OwnImage.Len
-            ))) {
-        V.DefaultFile = File;
+    if (At < mScan.Count && !StillCurrent (&mScan.Items[At])) {
+      SerialLog ("volume %s changed; scanning it again", mScan.Items[At].Name);
+      BootEntriesVolumeFree (&mScan.Items[At]);
+      for (UINTN Later = At + 1; Later < mScan.Count; Later++) {
+        mScan.Items[Later - 1] = mScan.Items[Later];
       }
-      BufferFree (&FileNode);
-      BufferFree (&DefaultPath);
+      mScan.Count--;
+      At = mScan.Count;
     }
-    V.Name = FilesVolumeLabel (Fs);
-    if (!V.Name) {
-      V.Name = SPrintAlloc ("drive %zu", Index);
+    if (At == mScan.Count) {
+      if (!ScanDrive (Fs, Index, &V)) {
+        continue;
+      }
+      if (!VecPush (&mScan, V)) {
+        BootEntriesVolumeFree (&V);
+        continue;
+      }
     }
-    V.PartUuid  = PartUuid (&V.Dev);
-    V.PartName  = FilesPartitionName (Fs);
-    V.Removable = Removable (Fs);
-    SerialLog (
-      "volume %s (%s): %zu entr%s%s", V.Name, BootEntriesVolumeKind (&V),
-      V.Entries.Count, V.Entries.Count == 1 ? "y" : "ies",
-      V.DefaultFile ? ", default file" : ""
-    );
-    for (UINTN Index2 = 0; Index2 < V.Entries.Count; Index2++) {
-      CONST BOOT_ENTRY *Entry = &V.Entries.Items[Index2];
-      CHAR8             Counter[64];
-
-      BlsCounterDebug (
-        Entry->HasCounter, Entry->Counter, Counter, sizeof (Counter)
-      );
-      SerialLog (
-        "  %s %s \"%s\" %s%s", BootEntrySourceDebug (Entry->Source), Entry->Id,
-        Entry->Title, Counter, BootEntryIsBad (Entry) ? " (bad)" : ""
-      );
-    }
-    if (!VecPush (Out, V)) {
-      BootEntriesVolumeFree (&V);
-    }
+    VecPush (Out, mScan.Items[At]);
   }
-  if (Firmware) {
-    gBS->FreePool (Firmware);
+}
+
+VOID
+BootEntriesScanAll (OUT BOOT_ENTRIES_VOLUMES *Out)
+{
+  EFI_HANDLE *Handles = NULL;
+  UINTN       Count;
+
+  Count = LocateHandles (&gEfiSimpleFileSystemProtocolGuid, &Handles);
+  BootEntriesScan (Handles, Count, Out);
+  if (Handles) {
+    gBS->FreePool (Handles);
   }
   // SortBy is stable, so firmware order is kept within each group.
-  if (!HasOnly) {
-    SortBy (Out->Items, Out->Count, sizeof (*Out->Items), RemovableFirst, NULL);
-  }
+  SortBy (Out->Items, Out->Count, sizeof (*Out->Items), RemovableFirst, NULL);
+}
+
+VOID
+BootEntriesForget (VOID)
+{
+  mScanStale = TRUE;
 }
 
 // Gets the length of Dev before its last HD() node: the disk's own path.

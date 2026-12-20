@@ -90,6 +90,9 @@ Skipped (IN CHAR8 *Err OPTIONAL)
   return (OUTCOME){.Err = Err};
 }
 
+STATIC VOID
+Replan (IN OUT BOOTER *Booter);
+
 VOID
 BooterNew (
   OUT BOOTER          *Out,
@@ -114,14 +117,15 @@ BooterNew (
     }
   }
   BootManagerNew (&Out->Manager);
-  BooterRefresh (Out);
+  Replan (Out);
 }
 
 VOID
 BooterFree (IN OUT BOOTER *Booter)
 {
   BootManagerFree (&Booter->Manager);
-  BootEntriesVolumesFree (&Booter->Volumes);
+  // The shared scan owns the drives' members.
+  VecFree (&Booter->Volumes);
   BootManagerTargetsFree (&Booter->Plan);
   FreePool ((VOID *)Booter->Scope.Volumes);
   *Booter = (BOOTER){.Info = ""};
@@ -130,15 +134,31 @@ BooterFree (IN OUT BOOTER *Booter)
 VOID
 BooterRefresh (IN OUT BOOTER *Booter)
 {
+  BootEntriesForget ();
+  Replan (Booter);
+}
+
+// Gets the drives from the shared scan and plans the boot.
+STATIC VOID
+Replan (IN OUT BOOTER *Booter)
+{
   UINTN Kept = 0;
 
   BootManagerTargetsFree (&Booter->Plan);
-  BootEntriesVolumesFree (&Booter->Volumes);
-  BootEntriesDiscover (
-    BootManagerOwnImage (&Booter->Manager), Booter->Scope.Only,
-    Booter->Scope.Volumes, Booter->Scope.VolumeCount,
-    Booter->Scope.DefaultFiles, &Booter->Volumes
-  );
+  VecFree (&Booter->Volumes);
+  if (Booter->Scope.Only) {
+    BootEntriesScan (
+      Booter->Scope.Volumes, Booter->Scope.VolumeCount, &Booter->Volumes
+    );
+  } else {
+    BootEntriesScanAll (&Booter->Volumes);
+  }
+  if (!Booter->Scope.DefaultFiles) {
+    // Only this copy: the shared scan keeps them.
+    for (UINTN Index = 0; Index < Booter->Volumes.Count; Index++) {
+      Booter->Volumes.Items[Index].DefaultFile = (DEFAULT_FILE){0};
+    }
+  }
   BootManagerPlan (
     &Booter->Manager, Booter->Volumes.Items, Booter->Volumes.Count,
     &Booter->Plan
@@ -253,6 +273,8 @@ Run (
     gST->ConOut->ClearScreen (gST->ConOut);
   }
   Status = gBS->StartImage (Image, &ExitSize, &ExitData);
+  // The image may have changed the drives.
+  BootEntriesForget ();
   // The caller of StartImage frees the exit data.
   if (ExitData) {
     gBS->FreePool (ExitData);
@@ -335,10 +357,11 @@ Start (
     return StartEntry (Booter, Host, Target->Volume, Target->Entry);
   }
   if (Target->DefaultFile) {
+    CONST BOOT_ENTRIES_VOLUME *V = &Booter->Volumes.Items[Target->Volume];
+
     // With the fallbacks for XBL's FAT driver.
     if (!DefaultFilesLoad (
-          Booter->Volumes.Items[Target->Volume].Fs,
-          (LOG_SINK){LogToSink, NULL}, &Image, NULL
+          V->Fs, &V->DefaultFile, (LOG_SINK){LogToSink, NULL}, &Image
         )) {
       return Skipped (AsciiStrDup ("the default file didn't load"));
     }

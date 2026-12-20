@@ -504,16 +504,15 @@ FillEntries (
   VOLUMES_HANDLE_LIST Drives = {0};
   UINTN               Count  = 0;
 
-  BootEntriesVolumesFree (&mVolumes);
+  // The shared scan owns the drives' members.
+  VecFree (&mVolumes);
   if (M->Stored.BootMode == BOOT_MODE_LINUX &&
       (M->Stored.BootSource != BOOT_SOURCE_USB || UsbHostIsUp ())) {
     QuirksPrepareStorage (QuirksChipId (), gMenuEfiLog);
     VolumesAllowed (
       M->Stored.BootSource, M->Caps.CfwOnInternal, FALSE, &Drives
     );
-    BootEntriesDiscover (
-      BytesOf (NULL, 0), TRUE, Drives.Items, Drives.Count, TRUE, &mVolumes
-    );
+    BootEntriesScan (Drives.Items, Drives.Count, &mVolumes);
   }
   for (UINTN Index = 0; Index < mVolumes.Count; Index++) {
     BOOT_ENTRIES_REFS Refs = {0};
@@ -526,7 +525,7 @@ FillEntries (
       CONST BOOT_ENTRIES_VOLUME *V = &mVolumes.Items[Volume];
       CONST CHAR8               *Title;
 
-      if (!V->DefaultFile ||
+      if (!V->DefaultFile.Path ||
           !BootEntriesSameDisk (mVolumes.Items, Index, Volume)) {
         continue;
       }
@@ -534,7 +533,7 @@ FillEntries (
       // BOOTAA64.EFI.
       Title = V->PartName;
       if (!Title) {
-        Title = V->DefaultFile + sizeof ("\\EFI\\BOOT\\") - 1;
+        Title = V->DefaultFile.Path + sizeof ("\\EFI\\BOOT\\") - 1;
       }
       AddRow (
         Views, &Count, Volume, Title, ENTRY_KIND_DEFAULT_FILE, NULL, FALSE,
@@ -925,6 +924,8 @@ Relook (IN OUT MENU_STATE *M)
   AppSetCaps (&mApp, &M->Caps);
   Count = UninstallCfwParts (&Parts);
   AppSetCfwParts (&mApp, Parts, Count);
+  // The drives may have been written: read them again.
+  BootEntriesForget ();
   FillEntries (M, &mApp);
 }
 

@@ -65,7 +65,7 @@ typedef struct _BOOT_SCOPE {
   CONST EFI_HANDLE *Volumes;
   UINTN             VolumeCount;
   // Also try each drive's default file (\EFI\BOOT\BOOTAA64.EFI), ahead of
-  // its disk's entries, loaded with DefaultFilesLoad's fallbacks.
+  // its disk's entries, loaded with DefaultFilesLoad.
   BOOLEAN DefaultFiles;
 } BOOT_SCOPE;
 
@@ -80,6 +80,7 @@ typedef enum {
 
 typedef struct _BOOTER {
   BOOT_MANAGER         Manager;
+  // From BootEntriesScan: copies whose members the shared scan owns.
   BOOT_ENTRIES_VOLUMES Volumes;
   BOOT_MANAGER_TARGETS Plan;
   BOOT_SCOPE           Scope;
@@ -88,7 +89,8 @@ typedef struct _BOOTER {
   UINT64       InitUs;
 } BOOTER;
 
-// Scans the drives and plans the boot, consuming BootNext and
+// Gets the drives from the shared scan (BootEntriesScan), reading only
+// those it doesn't hold yet, and plans the boot, consuming BootNext and
 // LoaderEntryOneShot. Info is reported as LoaderInfo and must outlive Out.
 VOID
 BooterNew (
@@ -101,7 +103,7 @@ BooterNew (
 VOID
 BooterFree (IN OUT BOOTER *Booter);
 
-// Rescans the drives and plans again, as after an image returns.
+// Reads the drives again and plans again, as after an image returns.
 VOID
 BooterRefresh (IN OUT BOOTER *Booter);
 

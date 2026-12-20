@@ -177,6 +177,8 @@ STATIC VOID
 ReturnedToMenu (IN VOID *Context)
 {
   (VOID)Context;
+  // The image may have changed the drives.
+  BootEntriesForget ();
   HandoverBootReturned (gMenuEfiLog);
 }
 
@@ -322,10 +324,19 @@ BootPick (
     return FALSE;
   }
   if (AsciiStrEq (Id, MENU_PICK_DEFAULT_FILE)) {
-    DEFAULT_FILES_HOST Files = FilesHost (Ctx);
+    DEFAULT_FILES_HOST   Files   = FilesHost (Ctx);
+    BOOT_ENTRIES_VOLUMES Scanned = {0};
+    BOOLEAN              Ran     = FALSE;
 
-    return DefaultFilesBoot (&Drive, 1, &Files, NULL) ==
-           DEFAULT_FILES_OUTCOME_RETURNED;
+    // The file as the shared scan found it.
+    BootEntriesScan (&Drive, 1, &Scanned);
+    if (Scanned.Count) {
+      Ran = DefaultFilesBoot (
+              Drive, &Scanned.Items[0].DefaultFile, &Files, NULL
+            ) == DEFAULT_FILES_OUTCOME_RETURNED;
+    }
+    VecFree (&Scanned);
+    return Ran;
   }
   BliSet ("LoaderEntryOneShot", Id);
   return StandardBoot (Host, &Drive, 1, Ctx) == EFI_SUCCESS;
@@ -641,36 +652,34 @@ ModelListAfterRestart (IN CONST MENU_HOST *Host)
   return MenuHostAction (Host, OPENABL_MENU_ACTION_RESTART_BOOTLOADER);
 }
 
-// Size limit for loader.conf.
-#define LOADER_CONF_LIMIT ((UINTN)64 << 10)
-
 // Reads what the menu timeout asks for, as systemd-boot does: loader.conf's
 // timeout key (from the first allowed drive whose loader.conf has one),
 // then LoaderConfigTimeout, then the one-shot LoaderConfigTimeoutOneShot,
-// which always shows the entries. Storage must be ready.
+// which always shows the entries. Storage must be ready. loader.conf comes
+// from the shared scan, which Boot entries and the boot then reuse.
 STATIC BLS_MENU
 LoaderMenu (
   IN CONST MENU_BOOT_CONTEXT *Ctx,
   OUT UINT32                 *Seconds
 )
 {
-  EFI_HANDLE *Volumes;
-  UINTN       Count;
-  BLS_MENU    Menu  = BLS_MENU_HIDDEN;
-  BOOLEAN     Found = FALSE;
-  CHAR8      *Value;
+  BOOT_ENTRIES_VOLUMES Scanned = {0};
+  EFI_HANDLE          *Volumes;
+  UINTN                Count;
+  BLS_MENU             Menu = BLS_MENU_HIDDEN;
+  CHAR8               *Value;
 
   *Seconds = 0;
   MenuBootVolumes (Ctx, &Volumes, &Count);
-  for (UINTN Index = 0; Index < Count && !Found; Index++) {
-    CHAR8 *Conf =
-      FilesReadText (Volumes[Index], BLS_LOADER_CONF, LOADER_CONF_LIMIT);
-
-    if (Conf) {
-      Found = BlsLoaderConfTimeout (TextOf (Conf), &Menu, Seconds);
-      FreePool (Conf);
+  BootEntriesScan (Volumes, Count, &Scanned);
+  for (UINTN Index = 0; Index < Scanned.Count; Index++) {
+    if (Scanned.Items[Index].HasTimeout) {
+      Menu     = Scanned.Items[Index].TimeoutMenu;
+      *Seconds = Scanned.Items[Index].TimeoutSeconds;
+      break;
     }
   }
+  VecFree (&Scanned);
   FreePool (Volumes);
   Value = BliGet ("LoaderConfigTimeout");
   if (Value) {
