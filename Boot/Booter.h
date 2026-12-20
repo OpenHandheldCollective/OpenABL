@@ -67,6 +67,9 @@ typedef struct _BOOT_SCOPE {
   // Also try each drive's default file (\EFI\BOOT\BOOTAA64.EFI), ahead of
   // its disk's entries, loaded with DefaultFilesLoad.
   BOOLEAN DefaultFiles;
+  // Only plan, to look at what would boot: BootNext and LoaderEntryOneShot
+  // are left for the real boot. Don't boot such a plan.
+  BOOLEAN Peek;
 } BOOT_SCOPE;
 
 typedef enum {

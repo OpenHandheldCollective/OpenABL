@@ -102,7 +102,9 @@ BooterNew (
 )
 {
   *Out = (BOOTER){
-    .Scope  = {.Only = Scope->Only, .DefaultFiles = Scope->DefaultFiles},
+    .Scope  = {.Only         = Scope->Only,
+               .DefaultFiles = Scope->DefaultFiles,
+               .Peek         = Scope->Peek},
     .Info   = Info,
     .InitUs = InitUs};
   if (Scope->Only && Scope->VolumeCount) {
@@ -161,7 +163,7 @@ Replan (IN OUT BOOTER *Booter)
   }
   BootManagerPlan (
     &Booter->Manager, Booter->Volumes.Items, Booter->Volumes.Count,
-    &Booter->Plan
+    Booter->Scope.Peek, &Booter->Plan
   );
   if (Booter->Scope.Only) {
     // Drop Boot#### files that are not on one of the given drives.

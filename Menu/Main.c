@@ -652,11 +652,36 @@ ModelListAfterRestart (IN CONST MENU_HOST *Host)
   return MenuHostAction (Host, OPENABL_MENU_ACTION_RESTART_BOOTLOADER);
 }
 
+// Returns TRUE if Start would boot a drive's default file first. Plans the
+// boot on Volumes without consuming BootNext or LoaderEntryOneShot.
+STATIC BOOLEAN
+DefaultFileFirst (
+  IN CONST EFI_HANDLE *Volumes,
+  IN UINTN             Count
+)
+{
+  BOOT_SCOPE Scope = {.Only         = TRUE,
+                      .Volumes      = Volumes,
+                      .VolumeCount  = Count,
+                      .DefaultFiles = TRUE,
+                      .Peek         = TRUE};
+  BOOTER     Booter;
+  BOOLEAN    First;
+
+  BooterNew (&Booter, "", 0, &Scope);
+  First = Booter.Plan.Count && Booter.Plan.Items[0].DefaultFile;
+  BooterFree (&Booter);
+  return First;
+}
+
 // Reads what the menu timeout asks for, as systemd-boot does: loader.conf's
 // timeout key (from the first allowed drive whose loader.conf has one),
 // then LoaderConfigTimeout, then the one-shot LoaderConfigTimeoutOneShot,
 // which always shows the entries. Storage must be ready. loader.conf comes
-// from the shared scan, which Boot entries and the boot then reuse.
+// from the shared scan, which Boot entries and the boot then reuse. When a
+// default file boots first, none of them apply: it boots at once, and the
+// one-shot variable is left for it (systemd-boot as BOOTAA64.EFI shows its
+// own menu).
 STATIC BLS_MENU
 LoaderMenu (
   IN CONST MENU_BOOT_CONTEXT *Ctx,
@@ -671,6 +696,11 @@ LoaderMenu (
 
   *Seconds = 0;
   MenuBootVolumes (Ctx, &Volumes, &Count);
+  if (DefaultFileFirst (Volumes, Count)) {
+    MenuLog ("menu timeout: ignored, a default file boots first");
+    FreePool (Volumes);
+    return BLS_MENU_HIDDEN;
+  }
   BootEntriesScan (Volumes, Count, &Scanned);
   for (UINTN Index = 0; Index < Scanned.Count; Index++) {
     if (Scanned.Items[Index].HasTimeout) {

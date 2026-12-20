@@ -86,12 +86,14 @@ BootManagerOwnImage (IN CONST BOOT_MANAGER *Manager)
 }
 
 // Lists the targets to try on Volumes, in order. Deletes the one-shot
-// variables. Free Out with BootManagerTargetsFree.
+// variables, unless Peek asks only to look. Free Out with
+// BootManagerTargetsFree.
 VOID
 BootManagerPlan (
   IN CONST BOOT_MANAGER        *Manager,
   IN CONST BOOT_ENTRIES_VOLUME *Volumes,
   IN UINTN                      VolumeCount,
+  IN BOOLEAN                    Peek,
   OUT BOOT_MANAGER_TARGETS     *Out
 );
 
