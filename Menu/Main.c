@@ -220,8 +220,9 @@ StdBeforeStart (
   HandoverBefore (Context, Fs, OwnDevicetree);
 }
 
-// Boots the standard entries and boot options on Volumes. Returns
-// EFI_SUCCESS once one has run, or EFI_NOT_FOUND if there is nothing.
+// Boots the boot options, default files and standard entries on Volumes.
+// Returns EFI_SUCCESS once one has run, or EFI_NOT_FOUND if there is
+// nothing.
 STATIC EFI_STATUS
 StandardBoot (
   IN CONST MENU_HOST         *Host,
@@ -234,7 +235,7 @@ StandardBoot (
   BOOT_SCOPE   Scope    = {.Only         = TRUE,
                            .Volumes      = Volumes,
                            .VolumeCount  = Count,
-                           .DefaultFiles = FALSE};
+                           .DefaultFiles = TRUE};
   BOOT_HOST    BootHost = {
     .Context         = (VOID *)Ctx,
     .ModelDevicetree = StdModelDevicetree,
@@ -335,17 +336,14 @@ BootPick (
 STATIC EFI_STATUS
 BootDrives (IN CONST MENU_HOST *Host)
 {
-  MENU_BOOT_CONTEXT  Ctx;
-  DEFAULT_FILES_HOST Files;
-  EFI_HANDLE        *Volumes;
-  UINTN              Count;
-  EFI_STATUS         Status;
-  EFI_STATUS         Returned;
+  MENU_BOOT_CONTEXT Ctx;
+  EFI_HANDLE       *Volumes;
+  UINTN             Count;
+  EFI_STATUS        Status;
 
   if (!BootContextOf (Host, &Ctx)) {
     return EFI_NOT_READY;
   }
-  Files = FilesHost (&Ctx);
   MenuBootVolumes (&Ctx, &Volumes, &Count);
   if (!Count) {
     FreePool (Volumes);
@@ -354,21 +352,10 @@ BootDrives (IN CONST MENU_HOST *Host)
   }
   if (BootPick (Host, &Ctx, Volumes, Count)) {
     FreePool (Volumes);
-    Status = EFI_SUCCESS;
-    goto Done;
+    return EFI_SUCCESS;
   }
   Status = StandardBoot (Host, Volumes, Count, &Ctx);
   FreePool (Volumes);
-  MenuBootVolumes (&Ctx, &Volumes, &Count);
-  if (DefaultFilesBoot (Volumes, Count, &Files, &Returned) ==
-      DEFAULT_FILES_OUTCOME_RETURNED) {
-    Status = EFI_SUCCESS;
-  } else if (Status != EFI_SUCCESS && Status != EFI_LOAD_ERROR) {
-    MenuLog ("no default file");
-    Status = EFI_NOT_FOUND;
-  }
-  FreePool (Volumes);
-Done:
   return Status;
 }
 
@@ -516,9 +503,9 @@ HoldLogUntilKey (IN CONST MENU_HOST_STATE *State)
   }
 }
 
-// Boots Linux: standard entries, then default files. Returns only if nothing
-// booted, with a MENU_START_RESULT_* reason. *UsbUp says whether USB host
-// came up.
+// Boots Linux: boot options, then each disk's default files and standard
+// entries. Returns only if nothing booted, with a MENU_START_RESULT_*
+// reason. *UsbUp says whether USB host came up.
 STATIC UINT8
 LinuxBoot (
   IN CONST MENU_HOST *Host,

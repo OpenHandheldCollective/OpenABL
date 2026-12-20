@@ -9,9 +9,10 @@
   We are both the UEFI boot manager (UEFI 2.10 section 3.1, EBBR) and a Boot
   Loader Specification loader. The order is BootNext (deleted first),
   LoaderEntryOneShot, LoaderEntryDefault, the active BootOrder options, and
-  then each disk's entries (in BootEntriesDiskOrder's order) and its drives'
-  default files, removable drives first. A
-  Boot#### option naming a whole drive stands for that drive's targets.
+  then each disk in the drives' order (removable drives first when every
+  drive is searched): its partitions' default files (\EFI\BOOT\BOOTAA64.EFI),
+  then its entries in BootEntriesDiskOrder's order. A Boot#### option naming
+  a whole drive stands for that drive's targets, its default file first.
   Firmware-volume options and anything that would start us again are skipped.
 */
 
@@ -50,6 +51,9 @@ typedef struct _BOOT_MANAGER_TARGET {
   UINTN   Volume;
   // Index into the drive's Entries.
   UINTN Entry;
+  // An EFI target that is drive Volume's default file, loaded with
+  // DefaultFilesLoad's fallbacks.
+  BOOLEAN DefaultFile;
 } BOOT_MANAGER_TARGET;
 
 typedef struct _BOOT_MANAGER_TARGETS

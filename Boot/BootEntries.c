@@ -15,6 +15,7 @@
 #include "Core/EfiData.h"
 #include "Core/Pe.h"
 #include "Base/Buffer.h"
+#include "Efi/DefaultFiles.h"
 #include "Efi/Files.h"
 #include "Efi/Serial.h"
 
@@ -285,35 +286,39 @@ BootEntriesDiscover (
   EFI_HANDLE       *Firmware = NULL;
   CONST EFI_HANDLE *Handles  = Only;
   UINTN             Count    = OnlyCount;
-  OABL_BUFFER       FileNode = {0};
 
   *Out = (BOOT_ENTRIES_VOLUMES){0};
   if (!HasOnly) {
     Count   = LocateHandles (&gEfiSimpleFileSystemProtocolGuid, &Firmware);
     Handles = Firmware;
   }
-  UefiFilePathNode (UEFI_DEFAULT_BOOT_FILE, &FileNode);
   for (UINTN Index = 0; Index < Count; Index++) {
-    EFI_HANDLE          Fs          = Handles[Index];
-    BOOT_ENTRIES_VOLUME V           = {.Fs = Fs};
-    OABL_BUFFER         DefaultPath = {0};
-    BOOLEAN             IsSelf;
+    EFI_HANDLE          Fs = Handles[Index];
+    BOOT_ENTRIES_VOLUME V  = {.Fs = Fs};
 
     if (!PathsHandlePath (Fs, &V.Dev)) {
       continue;
     }
     Scan (Fs, &V.Entries, &V.LoaderDefault);
-    UefiJoin (
-      (OABL_BYTES[]){BufferBytes (&V.Dev), BufferBytes (&FileNode)}, 2,
-      &DefaultPath
-    );
-    IsSelf = OwnImage.Len &&
-             UefiSameNodes (
-               DefaultPath.Data, DefaultPath.Len, OwnImage.Ptr, OwnImage.Len
-             );
-    BufferFree (&DefaultPath);
-    V.DefaultFile =
-      DefaultFiles && !IsSelf && FilesExists (Fs, UEFI_DEFAULT_BOOT_FILE);
+    if (DefaultFiles) {
+      CONST CHAR8 *File        = DefaultFilesFind (Fs);
+      OABL_BUFFER  FileNode    = {0};
+      OABL_BUFFER  DefaultPath = {0};
+
+      if (File && UefiFilePathNode (File, &FileNode) &&
+          UefiJoin (
+            (OABL_BYTES[]){BufferBytes (&V.Dev), BufferBytes (&FileNode)}, 2,
+            &DefaultPath
+          ) &&
+          !(OwnImage.Len &&
+            UefiSameNodes (
+              DefaultPath.Data, DefaultPath.Len, OwnImage.Ptr, OwnImage.Len
+            ))) {
+        V.DefaultFile = File;
+      }
+      BufferFree (&FileNode);
+      BufferFree (&DefaultPath);
+    }
     V.Name = FilesVolumeLabel (Fs);
     if (!V.Name) {
       V.Name = SPrintAlloc ("drive %zu", Index);
@@ -342,7 +347,6 @@ BootEntriesDiscover (
       BootEntriesVolumeFree (&V);
     }
   }
-  BufferFree (&FileNode);
   if (Firmware) {
     gBS->FreePool (Firmware);
   }

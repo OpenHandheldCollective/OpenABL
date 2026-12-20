@@ -64,8 +64,8 @@ typedef struct _BOOT_SCOPE {
   BOOLEAN           Only;
   CONST EFI_HANDLE *Volumes;
   UINTN             VolumeCount;
-  // Also try each drive's \EFI\BOOT\BOOTAA64.EFI (the ABL starts those
-  // itself, with its own fallbacks).
+  // Also try each drive's default file (\EFI\BOOT\BOOTAA64.EFI), ahead of
+  // its disk's entries, loaded with DefaultFilesLoad's fallbacks.
   BOOLEAN DefaultFiles;
 } BOOT_SCOPE;
 
