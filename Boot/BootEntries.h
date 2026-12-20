@@ -35,8 +35,10 @@ typedef struct _BOOT_ENTRIES_VOLUME {
   CHAR8 *PartUuid;
   // GPT partition name, such as "ROCKNIX", or NULL.
   CHAR8 *PartName;
-  // \EFI\BOOT\BOOTAA64.EFI exists here and is not our own image.
-  BOOLEAN DefaultFile;
+  // The default file's path, \EFI\BOOT\BOOTAA64.EFI or BOOTARM.EFI, as
+  // DefaultFilesFind finds it, if it is not our own image. NULL if there is
+  // none, or without DefaultFiles. Not owned.
+  CONST CHAR8 *DefaultFile;
   // loader.conf's default pattern, or NULL.
   CHAR8 *LoaderDefault;
   // Entries in boot order: the default first, then menu order, with
@@ -65,8 +67,8 @@ BootEntriesVolumesFree (IN OUT BOOT_ENTRIES_VOLUMES *Volumes);
 // Scans every filesystem into Out, removable media first. With HasOnly,
 // scans only the OnlyCount handles in Only, in that order. OwnImage is our
 // own device path, so our file is not taken for a default file. With
-// DefaultFiles, \EFI\BOOT\BOOTAA64.EFI counts as a target (the ABL starts
-// those itself).
+// DefaultFiles, each drive's default file (\EFI\BOOT\BOOTAA64.EFI) is
+// looked for too.
 VOID
 BootEntriesDiscover (
   IN OABL_BYTES             OwnImage,

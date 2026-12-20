@@ -45,7 +45,7 @@ volume buttons*) and Power selects.
 | Item | What it does |
 |---|---|
 | Start | Boots the current boot mode (*Start Linux* or *Start Android*). |
-| Boot entries | Lists everything *Start* would try, in order: boot entries, then each drive's `\EFI\BOOT\BOOTAA64.EFI`. Picking one boots only that entry. Shown only when there is more than one. |
+| Boot entries | Lists everything *Start* would try, in order: on each disk, its partitions' `\EFI\BOOT\BOOTAA64.EFI`, then its boot entries. Picking one boots only that entry. Shown only when there is more than one. |
 | Restart bootloader | Restarts into the menu. |
 | Recovery mode | Restarts into Android recovery. |
 | Emergency download mode | Restarts into Qualcomm EDL mode, after a confirmation. |
@@ -73,9 +73,15 @@ Settings are stored in the last 4 KiB of the `misc` partition and kept across re
 **Linux** is booted from the drives allowed by the boot source, in this
 order:
 
-1. `Boot####` options: `BootNext`, then `BootOrder`.
-2. On each drive: Boot Loader Specification entries and unified kernel
-   images, then the default boot file.
+1. `BootNext`, which is deleted before it's used.
+2. `LoaderEntryOneShot`.
+3. `LoaderEntryDefault`.
+4. The active `BootOrder` options. An option that names a whole drive
+   stands for all of that drive's targets.
+5. Each disk, in the boot source's drive order. On each disk, each
+   partition's default boot file comes first, then its Boot Loader
+   Specification entries and unified kernel images, ranked together the
+   way systemd-boot sorts them, with the `loader.conf` default at the front.
 
 | Method | Where it looks |
 |---|---|

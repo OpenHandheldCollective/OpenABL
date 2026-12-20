@@ -488,11 +488,12 @@ AddRow (
   }
 }
 
-// Lists what Start would try on the allowed drives, in its order: each
-// disk's entries as BootEntriesDiskOrder ranks them, so the default comes
-// first even when the A/B entries are on separate partitions, then each
-// drive's default file. Only in Linux boot mode. USB
-// drives are skipped unless USB host is up, since fastboot owns the controller.
+// Lists what Start would try on the allowed drives, in its order: on each
+// disk, its partitions' default files, then its entries as
+// BootEntriesDiskOrder ranks them, so the default entry comes first even
+// when the A/B entries are on separate partitions. Only in Linux boot mode.
+// USB drives are skipped unless USB host is up, since fastboot owns the
+// controller.
 STATIC VOID
 FillEntries (
   IN MENU_STATE *M,
@@ -511,7 +512,7 @@ FillEntries (
       M->Stored.BootSource, M->Caps.CfwOnInternal, FALSE, &Drives
     );
     BootEntriesDiscover (
-      BytesOf (NULL, 0), TRUE, Drives.Items, Drives.Count, FALSE, &mVolumes
+      BytesOf (NULL, 0), TRUE, Drives.Items, Drives.Count, TRUE, &mVolumes
     );
   }
   for (UINTN Index = 0; Index < mVolumes.Count; Index++) {
@@ -519,6 +520,26 @@ FillEntries (
 
     if (!BootEntriesDiskStart (mVolumes.Items, Index)) {
       continue;
+    }
+    // The default files first, one for each partition that has one.
+    for (UINTN Volume = Index; Volume < mVolumes.Count; Volume++) {
+      CONST BOOT_ENTRIES_VOLUME *V = &mVolumes.Items[Volume];
+      CONST CHAR8               *Title;
+
+      if (!V->DefaultFile ||
+          !BootEntriesSameDisk (mVolumes.Items, Index, Volume)) {
+        continue;
+      }
+      // The partition's name, such as ROCKNIX, else the file name, such as
+      // BOOTAA64.EFI.
+      Title = V->PartName;
+      if (!Title) {
+        Title = V->DefaultFile + sizeof ("\\EFI\\BOOT\\") - 1;
+      }
+      AddRow (
+        Views, &Count, Volume, Title, ENTRY_KIND_DEFAULT_FILE, NULL, FALSE,
+        MENU_PICK_DEFAULT_FILE
+      );
     }
     BootEntriesDiskOrder (mVolumes.Items, mVolumes.Count, Index, &Refs);
     for (UINTN Index2 = 0; Index2 < Refs.Count; Index2++) {
@@ -533,27 +554,6 @@ FillEntries (
       );
     }
     VecFree (&Refs);
-  }
-  // Then the default files, which Start tries on each drive in turn.
-  for (UINTN Index = 0; Index < mVolumes.Count; Index++) {
-    for (UINTN Index2 = 0;
-         Index2 < sizeof (gDefaultFilesPaths) / sizeof (*gDefaultFilesPaths);
-         Index2++) {
-      if (FilesExists (mVolumes.Items[Index].Fs, gDefaultFilesPaths[Index2])) {
-        // The partition's name, such as ROCKNIX, else the file name, such
-        // as BOOTAA64.EFI.
-        CONST CHAR8 *Title = mVolumes.Items[Index].PartName;
-
-        if (!Title) {
-          Title = gDefaultFilesPaths[Index2] + sizeof ("\\EFI\\BOOT\\") - 1;
-        }
-        AddRow (
-          Views, &Count, Index, Title, ENTRY_KIND_DEFAULT_FILE, NULL, FALSE,
-          MENU_PICK_DEFAULT_FILE
-        );
-        break;
-      }
-    }
   }
   MenuLog ("Boot entries: %llu", (UINT64)Count);
   AppSetEntries (A, Views, Count);

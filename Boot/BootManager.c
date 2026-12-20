@@ -148,12 +148,13 @@ DefaultFile (
   IN OUT BOOT_MANAGER_TARGETS  *Out
 )
 {
-  CONST BOOT_ENTRIES_VOLUME *V    = &Volumes[Volume];
-  OABL_BUFFER                Node = {0};
-  OABL_BUFFER                Path = {0};
+  CONST BOOT_ENTRIES_VOLUME *V     = &Volumes[Volume];
+  OABL_BUFFER                Node  = {0};
+  OABL_BUFFER                Path  = {0};
+  UINTN                      Start = Out->Count;
 
   if (V->DefaultFile) {
-    if (UefiFilePathNode (UEFI_DEFAULT_BOOT_FILE, &Node) &&
+    if (UefiFilePathNode (V->DefaultFile, &Node) &&
         UefiJoin (
           (OABL_BYTES[]){BufferBytes (&V->Dev), BufferBytes (&Node)}, 2, &Path
         )) {
@@ -161,12 +162,15 @@ DefaultFile (
         Out, FALSE, 0, "default boot file", &Path, BytesOf (NULL, 0), TRUE,
         Volume
       );
+      if (Out->Count > Start) {
+        Out->Items[Start].DefaultFile = TRUE;
+      }
     }
     BufferFree (&Node);
   }
 }
 
-// Appends drive Volume's entries, then its default file.
+// Appends drive Volume's default file, then its entries.
 STATIC VOID
 Drive (
   IN CONST BOOT_ENTRIES_VOLUME *Volumes,
@@ -174,14 +178,14 @@ Drive (
   IN OUT BOOT_MANAGER_TARGETS  *Out
 )
 {
+  DefaultFile (Volumes, Volume, Out);
   for (UINTN Entry = 0; Entry < Volumes[Volume].Entries.Count; Entry++) {
     PushEntry (Out, Volume, Entry);
   }
-  DefaultFile (Volumes, Volume, Out);
 }
 
-// Appends the disk that starts at drive Disk: its entries in
-// BootEntriesDiskOrder's order, then each partition's default file.
+// Appends the disk that starts at drive Disk: each partition's default
+// file, then its entries in BootEntriesDiskOrder's order.
 STATIC VOID
 DiskTargets (
   IN CONST BOOT_ENTRIES_VOLUME *Volumes,
@@ -192,16 +196,16 @@ DiskTargets (
 {
   BOOT_ENTRIES_REFS Refs = {0};
 
-  BootEntriesDiskOrder (Volumes, VolumeCount, Disk, &Refs);
-  for (UINTN Index = 0; Index < Refs.Count; Index++) {
-    PushEntry (Out, Refs.Items[Index].Volume, Refs.Items[Index].Entry);
-  }
-  VecFree (&Refs);
   for (UINTN Volume = Disk; Volume < VolumeCount; Volume++) {
     if (BootEntriesSameDisk (Volumes, Disk, Volume)) {
       DefaultFile (Volumes, Volume, Out);
     }
   }
+  BootEntriesDiskOrder (Volumes, VolumeCount, Disk, &Refs);
+  for (UINTN Index = 0; Index < Refs.Count; Index++) {
+    PushEntry (Out, Refs.Items[Index].Volume, Refs.Items[Index].Entry);
+  }
+  VecFree (&Refs);
 }
 
 // Appends a whole drive for Boot<Option>, as Drive does. The default file

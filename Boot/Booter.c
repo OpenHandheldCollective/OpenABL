@@ -21,6 +21,7 @@
 #include "Core/BootEntry.h"
 #include "Core/DeviceTree.h"
 #include "Core/EfiData.h"
+#include "Efi/DefaultFiles.h"
 #include "Efi/Files.h"
 #include "Efi/Handover.h"
 #include "Efi/Serial.h"
@@ -310,6 +311,12 @@ StartEntry (
   IN UINTN            EntryIndex
 );
 
+STATIC VOID
+LogToSink (
+  IN VOID        *Context,
+  IN CONST CHAR8 *Line
+);
+
 STATIC OUTCOME
 Start (
   IN OUT BOOTER                *Booter,
@@ -327,7 +334,15 @@ Start (
   if (Target->Kind == BOOT_MANAGER_TARGET_ENTRY) {
     return StartEntry (Booter, Host, Target->Volume, Target->Entry);
   }
-  if (!LoadFile (&Target->Path, &Image, &Err)) {
+  if (Target->DefaultFile) {
+    // With the fallbacks for XBL's FAT driver.
+    if (!DefaultFilesLoad (
+          Booter->Volumes.Items[Target->Volume].Fs,
+          (LOG_SINK){LogToSink, NULL}, &Image, NULL
+        )) {
+      return Skipped (AsciiStrDup ("the default file didn't load"));
+    }
+  } else if (!LoadFile (&Target->Path, &Image, &Err)) {
     return Skipped (Err);
   }
   // LoadOptions point into Target->Options, which outlive the image.
