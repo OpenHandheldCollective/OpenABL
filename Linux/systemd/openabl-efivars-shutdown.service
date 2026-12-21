@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Saves once more at shutdown while the ESP is still mounted, to catch
+# changes made just before, like reboot --boot-loader-entry=.
+[Unit]
+Description=Save changed EFI variables for OpenABL at shutdown
+ConditionPathExists=/sys/firmware/efi/efivars/RTStorageVolatile-b2ac5fc9-92b7-4acd-aeac-11e818c3130c
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/bin/openabl-efivars --quiet
+
+[Install]
+WantedBy=multi-user.target

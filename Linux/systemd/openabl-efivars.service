@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Started by openabl-efivars.path, and again after a factory reset.
+[Unit]
+Description=Save changed EFI variables for OpenABL
+ConditionPathExists=/sys/firmware/efi/efivars/RTStorageVolatile-b2ac5fc9-92b7-4acd-aeac-11e818c3130c
+After=local-fs.target systemd-factory-reset-complete.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/openabl-efivars --quiet
+
+[Install]
+WantedBy=systemd-factory-reset-complete.service
