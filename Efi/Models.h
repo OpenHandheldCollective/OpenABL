@@ -47,14 +47,16 @@ ModelsDevicetreeFor (
 
 // Adds models for the running SoC (by Core/Soc's compatibles) found on
 // Drives to Out, which starts empty, and sorts them by name. SoCs without
-// compatibles show all models. When drives share a model, the first drive's
-// devicetree wins. A file is read whole only for a new model of this SoC;
-// the rest are only read as far as their root's model and compatible.
-// Logs one line per folder that had any. Free Out with ModelsFree.
-VOID
+// compatibles, and All, show all models. When drives share a model, the
+// first drive's devicetree wins. A file is read whole only for a new model
+// it shows; the rest are only read as far as their root's model and
+// compatible. Logs one line per folder that had any. Returns how many
+// devicetrees it left out as other SoCs'. Free Out with ModelsFree.
+UINTN
 ModelsScan (
   IN CONST EFI_HANDLE   *Drives,
   IN UINTN               Count,
+  IN BOOLEAN             All,
   IN LOG_SINK            Log,
   IN OUT SCANNED_MODELS *Out
 );

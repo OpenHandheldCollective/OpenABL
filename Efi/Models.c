@@ -484,7 +484,8 @@ ByName (
 }
 
 // Adds the models in the UKIs on Fs, the drive numbered Drive in the log.
-STATIC VOID
+// Returns how many devicetrees were for other SoCs.
+STATIC UINTN
 ScanUkis (
   IN EFI_HANDLE          Fs,
   IN UINTN               Drive,
@@ -507,20 +508,26 @@ ScanUkis (
       (UINT64)Scan.Others
     );
   }
+  return Scan.Others;
 }
 
-VOID
+UINTN
 ModelsScan (
   IN CONST EFI_HANDLE   *Drives,
   IN UINTN               Count,
+  IN BOOLEAN             All,
   IN LOG_SINK            Log,
   IN OUT SCANNED_MODELS *Out
 )
 {
-  UINT32          Chip = QuirksChipId ();
-  CONST SOC_INFO *Soc  = SocById (Chip);
+  UINT32          Chip   = QuirksChipId ();
+  CONST SOC_INFO *Soc    = SocById (Chip);
+  UINTN           Others = 0;
 
-  if (!SocHasCompatibles (Soc)) {
+  if (All) {
+    LogPrint (Log, "scan: showing every SoC's models");
+    Soc = NULL;
+  } else if (!SocHasCompatibles (Soc)) {
     LogPrint (
       Log, "scan: no SoC compatible for chip id %u; showing all models", Chip
     );
@@ -540,8 +547,10 @@ ModelsScan (
           (UINT64)Scan.Others
         );
       }
+      Others += Scan.Others;
     }
-    ScanUkis (Drives[Drive], Drive, Soc, Log, Out);
+    Others += ScanUkis (Drives[Drive], Drive, Soc, Log, Out);
   }
   SortBy (Out->Items, Out->Count, sizeof (*Out->Items), ByName, NULL);
+  return Others;
 }

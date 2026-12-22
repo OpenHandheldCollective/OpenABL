@@ -59,7 +59,7 @@ extern CONST UINTN gOablAssetFontCjkSize;
   (MU_OPT_NOFRAME | MU_OPT_NOTITLE | MU_OPT_NORESIZE | MU_OPT_NOSCROLL)
 
 // Lists longer than this show their first rows only.
-#define MAX_LIST 512
+#define MAX_LIST (MAX_MODELS + 3)
 
 // Geometry
 
@@ -1306,9 +1306,9 @@ Split (
 STATIC CONST INT32 *
 EvenRows (IN UINTN Count)
 {
-  STATIC INT32 Heights[MAX_MODELS + 2];
+  STATIC INT32 Heights[MAX_LIST];
 
-  for (UINTN Index = 0; Index < Count && Index < MAX_MODELS + 2; Index++) {
+  for (UINTN Index = 0; Index < Count && Index < MAX_LIST; Index++) {
     Heights[Index] = ToPxInt (30);
   }
   return Heights;
@@ -1325,6 +1325,10 @@ ModelsSideText (
 
   if (Focus == 0) {
     AsciiStrCopy (Out, Cap, gStrings->FirmwareDtExplain);
+    return;
+  }
+  if (A->ModelsHidden && Focus == A->ModelCount + 1) {
+    AsciiStrCopy (Out, Cap, gStrings->ShowAllDtsExplain);
     return;
   }
   AsciiStrCopy (Out, Cap, gStrings->ModelExplain);
@@ -1348,9 +1352,8 @@ ModelsDraw (IN OUT APP *A)
   CHAR8   Number[12];
   CHAR8   SideText[256];
   BOOLEAN HasSide;
-  // Rows: "Firmware default", each model, "Back".
-  UINTN Count = A->ModelCount + 2;
-  UINTN Focus = A->ModelList.Focus < Count ? A->ModelList.Focus : Count - 1;
+  UINTN   Count = AppModelRows (A);
+  UINTN   Focus = A->ModelList.Focus < Count ? A->ModelList.Focus : Count - 1;
 
   TakeTop (mView.Body, ToPxInt (46), &Title, &Rest);
   TextIn (
@@ -1389,6 +1392,11 @@ ModelsDraw (IN OUT APP *A)
       RowItem (
         Row, ICON_ARROW_LEFT, gStrings->Back, NULL, TONE_NORMAL, TRAILING_NONE,
         Index == Focus
+      );
+    } else if (Index > A->ModelCount) {
+      RowItem (
+        Row, ICON_STACK, gStrings->ShowAllDts, NULL, TONE_NORMAL,
+        TRAILING_NONE, Index == Focus
       );
     } else {
       CONST MODEL *Model   = &A->Models[Index - 1];
@@ -1523,8 +1531,9 @@ EntriesDraw (IN OUT APP *A)
 
 // Languages
 
+_Static_assert (MAX_LINES <= MAX_LIST, "a log doesn't fit a list");
 _Static_assert (
-  LANG_COUNT + 1 <= MAX_MODELS + 2,
+  LANG_COUNT + 1 <= MAX_LIST,
   "EvenRows is too short"
 );
 
@@ -1696,7 +1705,7 @@ LinesDraw (IN OUT APP *A)
   float   Size  = Log ? 12.5f : 13.5f;
   float   LineH = ToPx (Log ? 12.5f * 1.3f : 13.5f * 1.4f);
   INT32   Pad   = ToPxInt (10);
-  UINTN   Count = A->LineCount < MAX_LIST ? A->LineCount : MAX_LIST;
+  UINTN   Count = A->LineCount < MAX_LINES ? A->LineCount : MAX_LINES;
   UINTN   Focus = A->InfoList.Focus;
 
   TakeTop (mView.Body, ToPxInt (34), &Title, &Area);

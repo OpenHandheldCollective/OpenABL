@@ -53,7 +53,7 @@ typedef enum {
   COMMAND_REBOOT,     // Arg is a REBOOT_TARGET
   COMMAND_POWER_OFF,
   COMMAND_SAVE_SETTINGS,
-  COMMAND_SCAN_MODELS,
+  COMMAND_SCAN_MODELS, // Arg is 1 for every SoC's models, 0 for this one's
   COMMAND_UNINSTALL_CFW,
   COMMAND_DEVICE_INFO,
   COMMAND_LOG,
@@ -211,7 +211,8 @@ typedef struct _LIST_STATE {
 } LIST_STATE;
 
 #define MAX_ROWS    40
-#define MAX_MODELS  64
+// Enough for every Qualcomm devicetree a kernel has.
+#define MAX_MODELS  1024
 #define MAX_ENTRIES 32
 #define MAX_LINES   512
 #define MAX_CFW_PARTS 8
@@ -282,6 +283,8 @@ typedef struct _APP {
 
   MODEL      Models[MAX_MODELS];
   UINTN      ModelCount;
+  // Devicetrees for other SoCs were left out, so the list offers them.
+  BOOLEAN    ModelsHidden;
   LIST_STATE ModelList;
 
   // Linux's partitions on internal storage, listed before an uninstall.
@@ -434,12 +437,15 @@ AppSetEntries (
   IN UINTN             Count
 );
 
-// Shows the models the scan found, focused on the current one.
+// Shows the models the scan found, focused on the current one. Hidden says
+// that devicetrees for other SoCs were left out; the list then ends with a
+// row that shows them too.
 VOID
 AppOnModels (
   IN OUT APP     *A,
   IN CONST MODEL *Models,
-  IN UINTN        Count
+  IN UINTN        Count,
+  IN BOOLEAN      Hidden
 );
 
 VOID
@@ -526,6 +532,11 @@ UINT16
 AppDesiredRotation (IN CONST APP *A);
 
 // For the view
+
+// Returns how many rows the model list has: "Firmware default", each model,
+// "Show all device trees" if some are hidden, "Back".
+UINTN
+AppModelRows (IN CONST APP *A);
 
 // Fills Rows (MAX_ROWS long) with the headers and items of the menu, or of
 // the developer options while they show, and returns the count.

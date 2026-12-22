@@ -98,6 +98,10 @@ CONST LANG_STRINGS gLangKo = {
   .FirmwareDtExplain =
     "펌웨어가 제공하는 장치 트리를 변경 없이 사용하여 "
     "부팅합니다.",
+  .ShowAllDts                = "모든 장치 트리 표시",
+  .ShowAllDtsExplain =
+    "다른 칩용 장치 트리도 표시합니다. 이 기기용이 아닌 장치 트리로는 "
+    "Linux가 시작되지 않을 수 있습니다.",
   .FoundIn                   = " {}에서 발견했습니다.",
   .EntriesExplain =
     "항목을 선택하면 바로 시작합니다. '시작'은 이 순서대로 부팅을 "
