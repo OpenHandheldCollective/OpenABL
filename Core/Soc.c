@@ -67,7 +67,7 @@ STATIC CONST SOC_INFO mSocs[] = {
   {
     .Id          = 467,
     .Name        = "Dragonwing QCS6125",
-    .Compatibles = {"qcom,sm6115"},
+    .Compatibles = {"qcom,sm6125"},
     .Carveouts   = &gCarveoutsSm6115,
     .UsbHost     = USB_HOST_BOARD_SM6115,
     .RuntimeGaps = RT_NO_VMAP,
