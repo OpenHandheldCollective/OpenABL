@@ -111,6 +111,8 @@ typedef struct _LANG_STRINGS {
   CONST CHAR8 *Back;
   CONST CHAR8 *ModelExplain;
   CONST CHAR8 *FirmwareDtExplain;
+  CONST CHAR8 *ShowAllDts;
+  CONST CHAR8 *ShowAllDtsExplain;
   CONST CHAR8 *FoundIn;
   CONST CHAR8 *EntriesExplain;
   CONST CHAR8 *NoTriesLeft;

@@ -98,6 +98,10 @@ CONST LANG_STRINGS gLangEs = {
                   "rotación de pantalla.",
   .FirmwareDtExplain =
     "Inicia con el devicetree que el firmware ya proporciona, sin cambios.",
+  .ShowAllDts     = "Mostrar todos los device trees",
+  .ShowAllDtsExplain =
+    "Muestra también los device trees de otros chips. Es posible que Linux "
+    "no arranque con uno que no sea para este dispositivo.",
   .FoundIn        = " Encontrado en {}.",
   .EntriesExplain = "Elige una para iniciarla ahora. Iniciar las prueba en este orden.",
   .NoTriesLeft    = "No quedan intentos",

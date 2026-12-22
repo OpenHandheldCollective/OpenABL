@@ -379,7 +379,8 @@ VOID
 AppOnModels (
   IN OUT APP     *A,
   IN CONST MODEL *Models,
-  IN UINTN        Count
+  IN UINTN        Count,
+  IN BOOLEAN      Hidden
 )
 {
   if (Count > MAX_MODELS) {
@@ -394,9 +395,20 @@ AppOnModels (
       A->ModelList.Focus = Index + 1;
     }
   }
-  A->ModelCount = Count;
-  A->Screen     = SCREEN_MODELS;
-  A->Dirty      = TRUE;
+  // The current model isn't listed: it may be one of the hidden ones.
+  if (Hidden && A->Settings.Model[0] && !A->ModelList.Focus) {
+    A->ModelList.Focus = Count + 1;
+  }
+  A->ModelCount   = Count;
+  A->ModelsHidden = Hidden;
+  A->Screen       = SCREEN_MODELS;
+  A->Dirty        = TRUE;
+}
+
+UINTN
+AppModelRows (IN CONST APP *A)
+{
+  return A->ModelCount + (A->ModelsHidden ? 3 : 2);
 }
 
 VOID
@@ -1088,8 +1100,7 @@ ModelsInput (
   IN INPUT    Input
 )
 {
-  // Rows: "Firmware default", each model, "Back".
-  UINTN Count = A->ModelCount + 2;
+  UINTN Count = AppModelRows (A);
   UINTN Focus = A->ModelList.Focus;
 
   switch (Input) {
@@ -1124,6 +1135,11 @@ ModelsInput (
       LangFill (Message, sizeof (Message), gStrings->ToastModelSet, &Arg, 1);
       ShowToast (A, Message);
       return Command (COMMAND_SAVE_SETTINGS, 0);
+    }
+    if (Focus + 1 < Count) {
+      // "Show all device trees": scan again, for every SoC.
+      A->Screen = SCREEN_SCANNING;
+      return Command (COMMAND_SCAN_MODELS, 1);
     }
     LeaveModels (A);
     break;

@@ -101,6 +101,10 @@ CONST LANG_STRINGS gLangEn = {
                   "display rotation.",
   .FirmwareDtExplain =
     "Boot with the devicetree the firmware already provides, unchanged.",
+  .ShowAllDts     = "Show all device trees",
+  .ShowAllDtsExplain =
+    "Also list device trees made for other chips. Linux may not start with "
+    "one that isn't for this device.",
   .FoundIn        = " Found in {}.",
   .EntriesExplain = "Pick one to start it now. Start tries them in this order.",
   .NoTriesLeft    = "No tries left",

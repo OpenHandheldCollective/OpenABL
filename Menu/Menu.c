@@ -276,35 +276,43 @@ UsbHost (
   return Status;
 }
 
-STATIC VOID
+// Returns how many devicetrees were left out as other SoCs' (none with All).
+STATIC UINTN
 ScanDrives (
   IN MENU_STATE      *M,
+  IN BOOLEAN          All,
   OUT SCANNED_MODELS *Found
 )
 {
   VOLUMES_HANDLE_LIST Drives = {0};
+  UINTN               Others;
 
   QuirksPrepareStorage (QuirksChipId (), gMenuEfiLog);
   VolumesAllowed (M->Stored.BootSource, M->Caps.CfwOnInternal, FALSE, &Drives);
-  ModelsScan (Drives.Items, Drives.Count, gMenuEfiLog, Found);
+  Others = ModelsScan (Drives.Items, Drives.Count, All, gMenuEfiLog, Found);
   MenuLog (
     "scan: %llu models on %llu drive(s)", (UINT64)Found->Count,
     (UINT64)Drives.Count
   );
   VecFree (&Drives);
+  return Others;
 }
 
-// Finds the models on the allowed drives. For the USB boot source, UsbNow
-// brings USB host up now if it can. Otherwise returns EFI_NOT_READY, and
-// the ABL scans after a restart.
+// Finds this SoC's models on the allowed drives, or with All every SoC's.
+// *Others counts the devicetrees left out as other SoCs'. For the USB boot
+// source, UsbNow brings USB host up now if it can. Otherwise returns
+// EFI_NOT_READY, and the ABL scans after a restart.
 STATIC EFI_STATUS
 FindModels (
   IN MENU_STATE      *M,
   IN BOOLEAN          UsbNow,
-  OUT SCANNED_MODELS *Found
+  IN BOOLEAN          All,
+  OUT SCANNED_MODELS *Found,
+  OUT UINTN          *Others
 )
 {
-  *Found = (SCANNED_MODELS){0};
+  *Found  = (SCANNED_MODELS){0};
+  *Others = 0;
   if (M->Stored.BootSource == BOOT_SOURCE_USB && !M->StartModels) {
     if (!(UsbNow && UsbLive (M))) {
       return EFI_NOT_READY;
@@ -312,12 +320,12 @@ FindModels (
     if (UsbHost (M, TRUE) != EFI_SUCCESS) {
       return EFI_NOT_READY;
     }
-    ScanDrives (M, Found);
+    *Others = ScanDrives (M, All, Found);
     // A failure only means fastboot didn't come back, and is logged.
     UsbHost (M, FALSE);
     return EFI_SUCCESS;
   }
-  ScanDrives (M, Found);
+  *Others = ScanDrives (M, All, Found);
   return EFI_SUCCESS;
 }
 
@@ -354,11 +362,12 @@ LearnModelRotation (IN OUT MENU_STATE *M)
   SETTINGS             Want;
   EFI_STATUS           Status;
   CHAR8                Text[8];
+  UINTN                Others;
 
   if (!M->Stored.Model[0] || M->Stored.ModelRotationKnown) {
     return;
   }
-  Status = FindModels (M, FALSE, &Found);
+  Status = FindModels (M, FALSE, FALSE, &Found, &Others);
   if (EFI_ERROR (Status)) {
     MenuLog (
       "couldn't look up the model's panel rotation: %s", MENU_STATUS (Status)
@@ -404,17 +413,20 @@ ClearPanelTurnForModel (IN OUT APP *A)
   }
 }
 
-// Builds the model list for the UI, and saves the selected model's rotation
-// for the next start. Caller frees *Out.
+// Builds the model list for the UI, of every SoC with All, and saves the
+// selected model's rotation for the next start. *Others counts the
+// devicetrees left out as other SoCs'. Caller frees *Out.
 STATIC EFI_STATUS
 Scan (
   IN OUT MENU_STATE *M,
+  IN BOOLEAN         All,
   OUT MODEL        **Out,
-  OUT UINTN         *Count
+  OUT UINTN         *Count,
+  OUT UINTN         *Others
 )
 {
   SCANNED_MODELS       Found;
-  EFI_STATUS           Status = FindModels (M, TRUE, &Found);
+  EFI_STATUS           Status = FindModels (M, TRUE, All, &Found, Others);
   CONST SCANNED_MODEL *Selected;
 
   if (EFI_ERROR (Status)) {
@@ -427,6 +439,9 @@ Scan (
     Want.ModelRotation      = RotationOfModel (Selected);
     Want.ModelRotationKnown = TRUE;
     Save (M, &Want);
+  }
+  if (Found.Count > MAX_MODELS) {
+    MenuLog ("scan: the list only has room for %llu", (UINT64)MAX_MODELS);
   }
   *Count = Found.Count;
   *Out   = AllocateZeroArray (Found.Count ? Found.Count : 1, sizeof (**Out));
@@ -887,12 +902,13 @@ STATIC BOOLEAN
 NoModelButModels (IN OUT MENU_STATE *M)
 {
   SCANNED_MODELS Found;
+  UINTN          Others;
   BOOLEAN        Any;
 
   if (M->Stored.BootMode != BOOT_MODE_LINUX || M->Stored.Model[0]) {
     return FALSE;
   }
-  if (EFI_ERROR (FindModels (M, TRUE, &Found))) {
+  if (EFI_ERROR (FindModels (M, TRUE, FALSE, &Found, &Others))) {
     MenuLog ("no device model set; couldn't look for devicetrees");
     return FALSE;
   }
@@ -1130,10 +1146,11 @@ RunCommand (
   case COMMAND_SCAN_MODELS: {
     MODEL     *Models = NULL;
     UINTN      Count  = 0;
-    EFI_STATUS Status = Scan (M, &Models, &Count);
+    UINTN      Others = 0;
+    EFI_STATUS Status = Scan (M, Command.Arg != 0, &Models, &Count, &Others);
 
     if (!EFI_ERROR (Status)) {
-      AppOnModels (&mApp, Models, Count);
+      AppOnModels (&mApp, Models, Count, Others > 0);
     } else if (Status == EFI_NOT_READY) {
       // Fastboot owns the USB controller, so scan after a restart.
       Status = RestartToScan (M);

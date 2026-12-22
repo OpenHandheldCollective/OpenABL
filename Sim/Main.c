@@ -302,7 +302,7 @@ SModels (
   CONST MODEL *Models;
   UINTN        Count = SampleModels (&Models);
   (VOID)Now;
-  AppOnModels (A, Models, Count);
+  AppOnModels (A, Models, Count, TRUE);
   AppInput (A, INPUT_DOWN);
 }
 
@@ -1010,7 +1010,7 @@ Check (
         break;
       case STEP_MODELS:
         ModelCount = SampleModels (&Models);
-        AppOnModels (&mApp, Models, ModelCount);
+        AppOnModels (&mApp, Models, ModelCount, FALSE);
         break;
       case STEP_LINES:
         AppOnDeviceInfo (&mApp, Rows, sizeof (Rows) / sizeof (Rows[0]));
@@ -1030,7 +1030,7 @@ Check (
           CheckFrame (Out, What, Frame++, PanelW, PanelH);
         }
         ModelCount = SampleModels (&Models);
-        AppOnModels (&mApp, Models, ModelCount);
+        AppOnModels (&mApp, Models, ModelCount, FALSE);
         break;
       case STEP_BOOT_ERROR:
         AppOnBootResult (&mApp, FALSE, BOOT_ERROR_NO_IMAGE, NULL);

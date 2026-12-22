@@ -101,6 +101,11 @@ CONST LANG_STRINGS gLangFr = {
   .FirmwareDtExplain =
     "Démarrer avec l'arborescence matérielle fournie par le firmware, sans "
     "aucune modification.",
+  .ShowAllDts     = "Afficher toutes les arborescences",
+  .ShowAllDtsExplain =
+    "Affiche aussi les arborescences matérielles d'autres puces. Linux "
+    "peut ne pas démarrer avec une arborescence qui n'est pas prévue pour "
+    "cet appareil.",
   .FoundIn        = " Trouvé dans {}.",
   .EntriesExplain = "Sélectionnez une entrée pour la démarrer. Le démarrage "
                     "essaiera les entrées dans cet ordre.",
