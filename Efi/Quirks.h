@@ -29,13 +29,13 @@
 // build gives a card one second to power up; that becomes four seconds for
 // the rest of the boot, so a card put in or swapped at the menu gets them
 // too. Then signals card detection again. On SM4450 a card that detection
-// leaves holding DAT low is power-cycled and detected again. If there is
-// still no card, puts the driver's own speed choice back and detects once
-// more (some cards are found only at the default speed). The SM4450, SM6450
-// and G2 Gen 2 SdccDxe builds (Core/Soc's SOC_SDCC) get more words patched,
-// and the G2 Gen 2 also gets its SD command line pull-up. With
-// Diagnostics the SD slot is logged before and after. Returns the number of
-// S18R sites patched.
+// leaves holding DAT low is power-cycled and detected again. If the card still
+// can't be read, tries the driver's own speed choice (some cards only work at
+// the default speed), and Auto CMD12 instead of CMD23 for cards older than SD
+// 3.0. The SM4450, SM6450 and G2 Gen 2 SdccDxe builds (Core/Soc's SOC_SDCC)
+// get more words patched, and the G2 Gen 2 also gets its SD command line
+// pull-up. With Diagnostics the SD slot is logged before and after. Returns
+// the number of S18R sites patched.
 UINT32
 QuirksSdccUhs (
   IN UINT32   Chip,
@@ -78,8 +78,8 @@ QuirksConnectAll (
   IN LOG_SINK Log
 );
 
-// Gets storage ready to read: signals SD card detection, then
-// QuirksConnectAll.
+// Gets storage ready to read: signals SD card detection, retries a card that
+// can't be read as QuirksSdccUhs does, then QuirksConnectAll.
 VOID
 QuirksPrepareStorage (
   IN UINT32   Chip,
