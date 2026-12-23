@@ -26,6 +26,7 @@
 #include "Core/Soc.h"
 #include "Efi/Abl.h"
 #include "Efi/Dxe.h"
+#include "Efi/Files.h"
 #include "Efi/MenuHost.h"
 #include "Efi/NestedDisk.h"
 #include "Efi/Qcom.h"
@@ -505,65 +506,6 @@ SpeedSelects (IN UINT32 First)
   }
   VecFree (&Regions);
   return Sites;
-}
-
-// TRUE if a removable raw disk has media: XBL's detection found the card.
-STATIC BOOLEAN
-SdCardPresent (VOID)
-{
-  EFI_HANDLE *Handles;
-  UINTN       Count   = LocateHandles (&gEfiBlockIoProtocolGuid, &Handles);
-  BOOLEAN     Present = FALSE;
-
-  for (UINTN Index = 0; Index < Count && !Present; Index++) {
-    EFI_BLOCK_IO_PROTOCOL *BlockIo =
-      GetProtocol (Handles[Index], &gEfiBlockIoProtocolGuid);
-
-    Present = BlockIo && BlockIo->Media->MediaPresent &&
-              BlockIo->Media->RemovableMedia &&
-              !BlockIo->Media->LogicalPartition;
-  }
-  if (Handles) {
-    gBS->FreePool (Handles);
-  }
-  return Present;
-}
-
-STATIC VOID
-SpeedFallback (IN LOG_SINK Log)
-{
-  U64_LIST Sites;
-  UINTN    Restored = 0;
-
-  if (SdCardPresent ()) {
-    return;
-  }
-  Sites = SpeedSelects (Reveal32 (mHighSpeed));
-  if (Sites.Count > MAX_SITES) {
-    Sites.Count = MAX_SITES;
-  }
-  for (UINTN Index = 0; Index < Sites.Count; Index++) {
-    BOOLEAN Ok = WriteWord (
-      Sites.Items[Index], TRUE, Reveal32 (mHighSpeed),
-      Reveal32 (mSpeedSelect[0])
-    );
-
-    LogPrint (
-      Log, "sdcc: no SD card at high speed: bus speed @0x%llx back to the "
-           "slot's: %s",
-      (UINT64)Sites.Items[Index], Ok ? "done" : "REFUSED"
-    );
-    Restored += Ok ? 1 : 0;
-  }
-  VecFree (&Sites);
-  if (Restored == 0) {
-    return;
-  }
-  QuirksSignalSdDetect ();
-  LogPrint (
-    Log, "sdcc: SD card at the default speed: %s",
-    SdCardPresent () ? "found" : "none"
-  );
 }
 
 typedef struct _SDCC_WORD {
@@ -1269,6 +1211,319 @@ SdSlotReport (
   );
 }
 
+// SD cards that SdccDxe finds but can't read
+
+// Enough for multi-block reads.
+#define SD_CHECK_SIZE ((UINTN)256 << 10)
+#define SD_BLOCK      ((UINTN)512)
+
+// Card type in the slot struct. SdccDxe closes the card if it's 0 (unknown).
+#define SLOT_CARD_TYPE 0x14u
+
+// Any ACMD41 site, used to find the SdccDxe image. 0 if there is none.
+STATIC UINT64 mAcmd41Site;
+
+// Where SdccDxe picks the bus speed, and whether that's patched to high speed.
+STATIC U64_LIST mSpeedSites;
+STATIC BOOLEAN  mAtHighSpeed;
+
+// The SD card's raw disk. NULL until SdccDxe has seen a card; it may have no
+// media after that.
+STATIC EFI_BLOCK_IO_PROTOCOL *
+SdBlockIo (VOID)
+{
+  EFI_BLOCK_IO_PROTOCOL *Found = NULL;
+  EFI_HANDLE            *Handles;
+  UINTN Count = LocateHandles (&gEfiBlockIoProtocolGuid, &Handles);
+
+  for (UINTN Index = 0; Index < Count && !Found; Index++) {
+    EFI_BLOCK_IO_PROTOCOL *BlockIo =
+      GetProtocol (Handles[Index], &gEfiBlockIoProtocolGuid);
+
+    if (BlockIo && BlockIo->Media->RemovableMedia &&
+        !BlockIo->Media->LogicalPartition &&
+        !VolumesMedium (Handles[Index]).Usb) {
+      Found = BlockIo;
+    }
+  }
+  if (Handles) {
+    gBS->FreePool (Handles);
+  }
+  return Found;
+}
+
+STATIC EFI_STATUS
+SdReadStart (IN UINTN Size)
+{
+  EFI_BLOCK_IO_PROTOCOL *BlockIo = SdBlockIo ();
+  EFI_PHYSICAL_ADDRESS   Pages   = 0;
+  EFI_STATUS             Status;
+
+  if (!BlockIo) {
+    return EFI_NO_MEDIA;
+  }
+  Status = gBS->AllocatePages (
+    AllocateAnyPages, EfiBootServicesData, EFI_SIZE_TO_PAGES (Size), &Pages
+  );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+  // Reading a closed card opens it and returns EFI_MEDIA_CHANGED, so retry.
+  for (UINTN Try = 0; Try < 2; Try++) {
+    Status = BlockIo->ReadBlocks (
+      BlockIo, BlockIo->Media->MediaId, 0, Size, (VOID *)(UINTN)Pages
+    );
+    if (Status != EFI_MEDIA_CHANGED) {
+      break;
+    }
+  }
+  gBS->FreePages (Pages, EFI_SIZE_TO_PAGES (Size));
+  return Status;
+}
+
+// Makes SdccDxe close the card. The next read sets it up again.
+STATIC VOID
+SdClose (IN LOG_SINK Log)
+{
+  EFI_BLOCK_IO_PROTOCOL *BlockIo = SdBlockIo ();
+  UINT64                 Base;
+  UINT64                 Size;
+  UINT64                 Slot;
+  UINT8                  Unused;
+
+  // Already closed, e.g. after a command timeout.
+  if (!BlockIo || !BlockIo->Media->MediaPresent) {
+    return;
+  }
+  if (!ImageAround (mAcmd41Site, &Base, &Size) ||
+      !SlotTable (Base, Size, &Slot)) {
+    LogPrint (Log, "sdcc: SD slot not found, so the card stays open");
+    return;
+  }
+  Slot += SD_SLOT * SLOT_STRIDE;
+  if (ReadU32 (Slot) != SD_SLOT || (ReadU32 (Slot + 4) & 0xff) != 1 ||
+      ReadU32 (Slot + SLOT_CARD_TYPE) > 7) {
+    LogPrint (Log, "sdcc: SD slot unexpected, so the card stays open");
+    return;
+  }
+  *(volatile UINT32 *)(UINTN)(Slot + SLOT_CARD_TYPE) = 0;
+  // A zero-byte read only runs SdccDxe's presence check.
+  BlockIo->ReadBlocks (BlockIo, BlockIo->Media->MediaId, 0, 0, &Unused);
+  if (BlockIo->Media->MediaPresent) {
+    LogPrint (Log, "sdcc: SD card still open");
+  }
+}
+
+// The G2 Gen 2's SdccDxe sends CMD23 before every multi-block transfer and
+// never CMD12. Cards older than SD 3.0 can reject CMD23.
+
+// The code that builds the transfer mode register, from
+// "and w8, w20, #0xffff" to "strh w8, [x29, #0x1a]". mAutoCmd12 replaces it
+// and turns on Auto CMD12 for multi-block transfers.
+#define MODE_WORDS 10
+STATIC CONST UINT32 mTransferMode[MODE_WORDS] = {
+  0x12003e88, 0x7100091f, 0x54000063, 0x52800028, 0x390063a8,
+  0x39405a69, 0x52802008, 0xb9400260, 0x910063a1, 0x790037a8};
+STATIC CONST UINT32 mAutoCmd12[MODE_WORDS] = {
+  0x12003e88, 0x7100091f, 0x1a9f37e8, 0x390063a8, 0x32180108,
+  0x39405a69, 0xd503201f, 0xb9400260, 0x910063a1, 0x790037a8};
+
+#define MOV_W0_ZERO 0x2a1f03e0u
+
+typedef struct _CMD23_SITES {
+  UINT64 Mode;
+  UINT64 Calls[2];
+  UINT32 CallWords[2];
+} CMD23_SITES;
+STATIC CMD23_SITES mCmd23;
+STATIC BOOLEAN     mAutoCmd12On;
+
+// Finds the transfer mode code and the two CMD23 calls (block read and write).
+STATIC BOOLEAN
+FindCmd23 (IN LOG_SINK Log)
+{
+  CMD23_SITES Sites     = {0};
+  UINTN       CallCount = 0;
+  UINTN       ModeCount = 0;
+  UINT64      Base;
+  UINT64      Size;
+  UINT64      Slot;
+
+  // eMMC needs CMD23 for RPMB.
+  if (!ImageAround (mAcmd41Site, &Base, &Size) ||
+      !SlotTable (Base, Size, &Slot) || ReadU32 (Slot + SLOT_CARD_TYPE) != 0) {
+    LogPrint (Log, "sdcc: Auto CMD12: eMMC or no slot found, unchanged");
+    return FALSE;
+  }
+  if (mCmd23.Mode) {
+    return TRUE;
+  }
+  for (UINT64 At = Base; At + sizeof (mTransferMode) <= Base + Size; At += 4) {
+    if (CompareMem (
+          (CONST VOID *)(UINTN)At, mTransferMode, sizeof (mTransferMode)
+        ) == 0) {
+      Sites.Mode = At;
+      ModeCount++;
+    }
+    // "and w1, w19, #0xffff; cmp w1, #1; b.ne", to "mov x0, x21; bl CMD23;
+    // cbz w0"
+    if (ReadU32 (At) == 0x12003e61 && ReadU32 (At + 4) == 0x7100043f &&
+        (ReadU32 (At + 8) & 0xff80001f) == 0x54000001) {
+      UINT64 Many = At + 8 + (((ReadU32 (At + 8) >> 5) & 0x3ffff) << 2);
+
+      if (Many + 12 <= Base + Size && ReadU32 (Many) == 0xaa1503e0 &&
+          (ReadU32 (Many + 4) & 0xfc000000) == 0x94000000 &&
+          (ReadU32 (Many + 8) & 0xff00001f) == 0x34000000) {
+        if (CallCount < 2) {
+          Sites.Calls[CallCount]     = Many + 4;
+          Sites.CallWords[CallCount] = ReadU32 (Many + 4);
+        }
+        CallCount++;
+      }
+    }
+  }
+  if (ModeCount != 1 || CallCount != 2) {
+    LogPrint (
+      Log, "sdcc: Auto CMD12: %llu mode site(s), %llu CMD23 call(s), unchanged",
+      (UINT64)ModeCount, (UINT64)CallCount
+    );
+    return FALSE;
+  }
+  mCmd23 = Sites;
+  return TRUE;
+}
+
+// Switches multi-block transfers between Auto CMD12 and the driver's CMD23.
+STATIC BOOLEAN
+SdSetAutoCmd12 (
+  IN BOOLEAN  On,
+  IN LOG_SINK Log
+)
+{
+  CONST UINT32 *From = On ? mTransferMode : mAutoCmd12;
+  CONST UINT32 *To   = On ? mAutoCmd12 : mTransferMode;
+  BOOLEAN       Ok   = TRUE;
+
+  if (On == mAutoCmd12On) {
+    return TRUE;
+  }
+  if (On && !FindCmd23 (Log)) {
+    return FALSE;
+  }
+  for (UINTN Word = 0; Word < MODE_WORDS; Word++) {
+    Ok = WriteWord (mCmd23.Mode + 4 * Word, TRUE, From[Word], To[Word]) && Ok;
+  }
+  for (UINTN Index = 0; Index < 2; Index++) {
+    UINT32 Call = mCmd23.CallWords[Index];
+
+    Ok = WriteWord (
+           mCmd23.Calls[Index], TRUE, On ? Call : MOV_W0_ZERO,
+           On ? MOV_W0_ZERO : Call
+         ) &&
+         Ok;
+  }
+  if (!Ok) {
+    LogPrint (Log, "sdcc: Auto CMD12 @0x%llx: REFUSED", (UINT64)mCmd23.Mode);
+  }
+  mAutoCmd12On = On;
+  return Ok;
+}
+
+// Switches between high speed and the slot's own speed.
+STATIC BOOLEAN
+SdSetHighSpeed (IN BOOLEAN High)
+{
+  UINT32 Slot    = Reveal32 (mSpeedSelect[0]);
+  UINT32 Fast    = Reveal32 (mHighSpeed);
+  UINTN  Changed = 0;
+
+  // Nothing to patch, so there's only one speed to try.
+  if (mSpeedSites.Count == 0 || High == mAtHighSpeed) {
+    return High == mAtHighSpeed || High;
+  }
+  for (UINTN Index = 0; Index < mSpeedSites.Count; Index++) {
+    Changed += WriteWord (
+                 mSpeedSites.Items[Index], TRUE, High ? Slot : Fast,
+                 High ? Fast : Slot
+               )
+                 ? 1
+                 : 0;
+  }
+  if (Changed == 0) {
+    return FALSE;
+  }
+  mAtHighSpeed = High;
+  return TRUE;
+}
+
+// Reopens the card with these settings and test reads it.
+STATIC EFI_STATUS
+SdTry (
+  IN BOOLEAN  High,
+  IN BOOLEAN  AutoCmd12,
+  IN LOG_SINK Log
+)
+{
+  if (!SdSetHighSpeed (High) || !SdSetAutoCmd12 (AutoCmd12, Log)) {
+    return EFI_UNSUPPORTED;
+  }
+  SdClose (Log);
+  QuirksSignalSdDetect ();
+  return SdReadStart (SD_CHECK_SIZE);
+}
+
+// If the card can't be read, tries high speed and then the slot's speed, as
+// some cards only work at one of them. If only single blocks read, tries
+// Auto CMD12 at that speed too. Goes back to high speed and CMD23 if nothing
+// works, so the next card starts clean.
+STATIC VOID
+SdMakeReadable (IN LOG_SINK Log)
+{
+  UINT64     Started = ClockNowMs ();
+  EFI_STATUS Status;
+
+  if (mAcmd41Site == 0) {
+    return;
+  }
+  Status = SdReadStart (SD_CHECK_SIZE);
+  if (!EFI_ERROR (Status)) {
+    return;
+  }
+  for (UINTN Speed = 0; Speed < 2; Speed++) {
+    BOOLEAN High = Speed == 0;
+
+    // The read above already covered high speed with CMD23.
+    if (!High || mAutoCmd12On || !mAtHighSpeed) {
+      Status = SdTry (High, FALSE, Log);
+    }
+    if (EFI_ERROR (Status) && Status != EFI_NO_MEDIA &&
+        Status != EFI_UNSUPPORTED && !EFI_ERROR (SdReadStart (SD_BLOCK))) {
+      Status = SdTry (High, TRUE, Log);
+    }
+    if (!EFI_ERROR (Status)) {
+      LogPrint (
+        Log, "sdcc: SD card read at %s speed%s, after %llu ms",
+        High ? "high" : "the slot's", mAutoCmd12On ? " without CMD23" : "",
+        (UINT64)(ClockNowMs () - Started)
+      );
+      return;
+    }
+  }
+  SdSetHighSpeed (TRUE);
+  SdSetAutoCmd12 (FALSE, Log);
+  if (Status != EFI_NO_MEDIA) {
+    // Reopen the card so the system info can still show it.
+    SdClose (Log);
+    QuirksSignalSdDetect ();
+    SdReadStart (SD_BLOCK);
+  }
+  LogPrint (
+    Log, "sdcc: no readable SD card (%s), after %llu ms",
+    StatusText (Status, (CHAR8[STATUS_TEXT_SIZE]){0}),
+    (UINT64)(ClockNowMs () - Started)
+  );
+}
+
 UINT32
 QuirksSdccUhs (
   IN UINT32   Chip,
@@ -1304,6 +1559,7 @@ QuirksSdccUhs (
     );
     Patched += Ok ? 1 : 0;
   }
+  mAcmd41Site = Sites.Count > 0 ? Sites.Items[0] : 0;
   if (Sites.Count == 0) {
     LogPrint (
       Log,
@@ -1340,11 +1596,13 @@ QuirksSdccUhs (
         Log, "sdcc: bus speed @0x%llx: the slot's -> high speed: %s",
         (UINT64)Speeds.Items[Index], Ok ? "patched" : "REFUSED"
       );
+      mAtHighSpeed = mAtHighSpeed || Ok;
     }
     if (Speeds.Count == 0) {
       LogPrint (Log, "sdcc: no bus speed selection found");
     }
-    VecFree (&Speeds);
+    VecFree (&mSpeedSites);
+    mSpeedSites = Speeds;
   }
   for (UINTN Build = 0; Build < sizeof (mSdccBuilds) / sizeof (*mSdccBuilds);
        Build++) {
@@ -1366,7 +1624,7 @@ QuirksSdccUhs (
     if (Base && SocSdcc (Chip) == SOC_SDCC_SM4450 && SdStuck ()) {
       SdUnstick (Base, Log);
     }
-    SpeedFallback (Log);
+    SdMakeReadable (Log);
   }
   if (Diagnostics && Sites.Count > 0) {
     SdSlotReport (mSdccSite, "after", Log);
@@ -1693,6 +1951,8 @@ QuirksPrepareStorage (
 {
   SdccRefreshRemovableSlots ();
   QuirksSignalSdDetect ();
+  // The card may have been swapped at the menu.
+  SdMakeReadable (Log);
   if (mSdccSite != 0) {
     SdSlotReport (mSdccSite, "prepare", Log);
   }
