@@ -19,6 +19,7 @@
 
 #include "Efi/Efi.h"
 
+#include "Core/Carveouts.h"
 #include "Core/DeviceTree.h"
 #include "Efi/Serial.h"
 
@@ -29,6 +30,11 @@ SplashFramebuffer (
   OUT UINT64 *Base,
   OUT UINT64 *Length
 );
+
+// Where XBL loaded each panel's Demura (OLED correction) data. Len is 0 if
+// the panel has none.
+VOID
+SplashDemura (OUT CARVEOUTS_REGION Regions[2]);
 
 // Points the tree's splash region at XBL's framebuffer when its reg is the
 // <0 addr 0 size> the stock ABL patches, in place and without growing the

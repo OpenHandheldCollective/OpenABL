@@ -812,12 +812,12 @@ Reclaim (IN LOG_SINK Log)
   QCOM_BANKS             Banks = {0};
   DXE_GCD_MAP            Gcd   = {0};
   CARVEOUTS_SPANS        Spans = {0};
-  CARVEOUTS_REGION       Display;
   CONST CARVEOUTS_TABLE *Table = NULL;
   QCOM_CHIP              Chip;
   BOOLEAN                HaveBanks = QcomRamBanks (&Banks);
   BOOLEAN                HaveGcd   = DxeMemorySpaceMap (&Gcd);
-  BOOLEAN                HaveDisplay;
+  // Splash framebuffer, then Demura for each panel.
+  CARVEOUTS_REGION Kept[3] = {0};
 
   if (!HaveBanks || !HaveGcd) {
     LogPrint (Log, "handover: no RAM banks or GCD map: nothing reclaimed");
@@ -825,12 +825,20 @@ Reclaim (IN LOG_SINK Log)
     VecFree (&Gcd);
     return;
   }
-  HaveDisplay = HandoverDisplayRegion (&Display.Base, &Display.Len);
-  if (HaveDisplay) {
+  if (HandoverDisplayRegion (&Kept[0].Base, &Kept[0].Len)) {
     LogPrint (
       Log, "handover: display reserved @0x%llx 0x%llx exempt from promote",
-      (UINT64)Display.Base, (UINT64)Display.Len
+      (UINT64)Kept[0].Base, (UINT64)Kept[0].Len
     );
+  }
+  SplashDemura (&Kept[1]);
+  for (UINTN Index = 1; Index < sizeof (Kept) / sizeof (*Kept); Index++) {
+    if (Kept[Index].Len != 0) {
+      LogPrint (
+        Log, "handover: display demura @0x%llx 0x%llx exempt from promote",
+        (UINT64)Kept[Index].Base, (UINT64)Kept[Index].Len
+      );
+    }
   }
   if (QcomChip (&Chip)) {
     Table = SocCarveouts (Chip.Id.Status == EFI_SUCCESS ? Chip.Id.Value : 0);
@@ -842,13 +850,13 @@ Reclaim (IN LOG_SINK Log)
     );
     CarveoutsSpansFromTable (
       Banks.Items, Banks.Count, Table->Regions, Table->Count, Gcd.Items,
-      Gcd.Count, HaveDisplay ? &Display : NULL, &Spans
+      Gcd.Count, Kept, sizeof (Kept) / sizeof (*Kept), &Spans
     );
   } else {
     LogPrint (Log, "handover: reclaim by bank gap fill");
     CarveoutsSpansFromBanks (
-      Banks.Items, Banks.Count, Gcd.Items, Gcd.Count,
-      HaveDisplay ? &Display : NULL, &Spans
+      Banks.Items, Banks.Count, Gcd.Items, Gcd.Count, Kept,
+      sizeof (Kept) / sizeof (*Kept), &Spans
     );
   }
   for (UINTN Index = 0; Index < Spans.Count; Index++) {

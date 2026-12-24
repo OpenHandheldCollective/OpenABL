@@ -10,6 +10,7 @@
 #include "Efi/Splash.h"
 
 #include "Base/Buffer.h"
+#include "Base/Memory.h"
 #include "Efi/Handover.h"
 
 // Defined in Efi.c; LinuxLoaderLib.h has only the macro.
@@ -109,6 +110,31 @@ SplashBuffer (
   }
   *From = "the graphics output";
   return SplashFramebuffer (Address, Size);
+}
+
+// DisplayDemuraInfo is the ABL's packed DisplayDemuraInfoType: UINT32 version,
+// then UINT64 panel id, UINT32 address and UINT32 size for each panel.
+VOID
+SplashDemura (OUT CARVEOUTS_REGION Regions[2])
+{
+  UINT8 Bytes[36];
+  UINTN Length = sizeof (Bytes);
+
+  ZeroMem (Regions, 2 * sizeof (*Regions));
+  if (gRT->GetVariable (
+        L"DisplayDemuraInfo", &gQcomTokenSpaceGuid, NULL, &Length, Bytes
+      ) != EFI_SUCCESS ||
+      Length != sizeof (Bytes) || ReadLe32 (Bytes) == 0) {
+    return;
+  }
+  for (UINTN Panel = 0; Panel < 2; Panel++) {
+    CONST UINT8 *Info = Bytes + 4 + Panel * 16;
+
+    if (ReadLe32 (Info + 8) != 0) {
+      Regions[Panel].Base = ReadLe32 (Info + 8);
+      Regions[Panel].Len  = ReadLe32 (Info + 12);
+    }
+  }
 }
 
 // A cells property of /reserved-memory, or Default without one.

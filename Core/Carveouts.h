@@ -75,8 +75,8 @@ typedef struct _CARVEOUTS_SPAN {
 typedef struct _CARVEOUTS_SPANS OABL_VEC (CARVEOUTS_SPAN) CARVEOUTS_SPANS;
 
 // Finds the DRAM to hand over using a table: GCD holes and reserved spans
-// in the gaps between no-map regions. Nothing overlapping Display, XBL's
-// splash framebuffer, is taken.
+// in the gaps between no-map regions. Skips anything that overlaps Kept, the
+// memory the display may still be reading.
 BOOLEAN
 CarveoutsSpansFromTable (
   IN CONST CARVEOUTS_REGION *Banks,
@@ -85,19 +85,21 @@ CarveoutsSpansFromTable (
   IN UINTN                   NomapCount,
   IN CONST CARVEOUTS_GCD    *Gcd,
   IN UINTN                   GcdCount,
-  IN CONST CARVEOUTS_REGION *Display OPTIONAL,
+  IN CONST CARVEOUTS_REGION *Kept,
+  IN UINTN                   KeptCount,
   OUT CARVEOUTS_SPANS       *Out
 );
 
 // Finds the DRAM to hand over without a table: GCD holes and write-back
-// capable reserved spans, except those on Display.
+// capable reserved spans. Skips anything that overlaps Kept.
 BOOLEAN
 CarveoutsSpansFromBanks (
   IN CONST CARVEOUTS_REGION *Banks,
   IN UINTN                   BankCount,
   IN CONST CARVEOUTS_GCD    *Gcd,
   IN UINTN                   GcdCount,
-  IN CONST CARVEOUTS_REGION *Display OPTIONAL,
+  IN CONST CARVEOUTS_REGION *Kept,
+  IN UINTN                   KeptCount,
   OUT CARVEOUTS_SPANS       *Out
 );
 

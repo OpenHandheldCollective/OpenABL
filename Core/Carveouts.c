@@ -333,28 +333,33 @@ CONST CARVEOUTS_TABLE gCarveoutsSm6115 = TABLE (mSm6115);
 CONST CARVEOUTS_TABLE gCarveoutsSm6125 = TABLE (mSm6125);
 CONST CARVEOUTS_TABLE gCarveoutsSdm845 = TABLE (mSdm845);
 
-// XBL's splash framebuffer (Display Reserved) is never handed over, since
-// the panel may still be scanning it out.
 STATIC BOOLEAN
-OnDisplay (
+OnKept (
   IN UINT64                  Start,
   IN UINT64                  End,
-  IN CONST CARVEOUTS_REGION *Display OPTIONAL
+  IN CONST CARVEOUTS_REGION *Kept,
+  IN UINTN                   KeptCount
 )
 {
-  return Display && Display->Len != 0 && Start < Display->Base + Display->Len &&
-         End > Display->Base;
+  for (UINTN Index = 0; Index < KeptCount; Index++) {
+    if (Kept[Index].Len != 0 && Start < Kept[Index].Base + Kept[Index].Len &&
+        End > Kept[Index].Base) {
+      return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 // Appends the GCD spans inside [From, To) that Take accepts to Out, except
-// those on the display.
+// those that overlap Kept.
 STATIC BOOLEAN
 SpansIn (
   IN CONST CARVEOUTS_GCD    *Gcd,
   IN UINTN                   GcdCount,
   IN UINT64                  From,
   IN UINT64                  To,
-  IN CONST CARVEOUTS_REGION *Display OPTIONAL,
+  IN CONST CARVEOUTS_REGION *Kept,
+  IN UINTN                   KeptCount,
   IN BOOLEAN (*Take) (IN CONST CARVEOUTS_GCD *Descriptor),
   IN OUT CARVEOUTS_SPANS *Out
 )
@@ -371,7 +376,7 @@ SpansIn (
     End   = Descriptor->Base + Descriptor->Len < To
               ? Descriptor->Base + Descriptor->Len
               : To;
-    if (Start >= End || OnDisplay (Start, End, Display)) {
+    if (Start >= End || OnKept (Start, End, Kept, KeptCount)) {
       continue;
     }
     if (!VecPush (
@@ -399,7 +404,8 @@ CarveoutsSpansFromTable (
   IN UINTN                   NomapCount,
   IN CONST CARVEOUTS_GCD    *Gcd,
   IN UINTN                   GcdCount,
-  IN CONST CARVEOUTS_REGION *Display OPTIONAL,
+  IN CONST CARVEOUTS_REGION *Kept,
+  IN UINTN                   KeptCount,
   OUT CARVEOUTS_SPANS       *Out
 )
 {
@@ -421,7 +427,7 @@ CarveoutsSpansFromTable (
       if (NomapBase > Cursor &&
           !SpansIn (
             Gcd, GcdCount, Cursor, NomapBase < BankEnd ? NomapBase : BankEnd,
-            Display, HoleOrReserved, Out
+            Kept, KeptCount, HoleOrReserved, Out
           )) {
         goto OutOfMemory;
       }
@@ -434,7 +440,7 @@ CarveoutsSpansFromTable (
     }
     if (Cursor < BankEnd &&
         !SpansIn (
-          Gcd, GcdCount, Cursor, BankEnd, Display, HoleOrReserved, Out
+          Gcd, GcdCount, Cursor, BankEnd, Kept, KeptCount, HoleOrReserved, Out
         )) {
       goto OutOfMemory;
     }
@@ -458,7 +464,8 @@ CarveoutsSpansFromBanks (
   IN UINTN                   BankCount,
   IN CONST CARVEOUTS_GCD    *Gcd,
   IN UINTN                   GcdCount,
-  IN CONST CARVEOUTS_REGION *Display OPTIONAL,
+  IN CONST CARVEOUTS_REGION *Kept,
+  IN UINTN                   KeptCount,
   OUT CARVEOUTS_SPANS       *Out
 )
 {
@@ -466,7 +473,7 @@ CarveoutsSpansFromBanks (
   for (UINTN Bank = 0; Bank < BankCount; Bank++) {
     if (!SpansIn (
           Gcd, GcdCount, Banks[Bank].Base, Banks[Bank].Base + Banks[Bank].Len,
-          Display, HoleOrWriteBack, Out
+          Kept, KeptCount, HoleOrWriteBack, Out
         )) {
       VecFree (Out);
       return FALSE;
