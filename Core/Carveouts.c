@@ -273,6 +273,30 @@ STATIC CONST CARVEOUTS_REGION mSm6115[] = {
   {0x89b01000, 0x00200000}, // memory@89b01000
 };
 
+STATIC CONST CARVEOUTS_REGION mSm6125[] = {
+  {0x45700000, 0x00600000}, // hyp@45700000
+  {0x45e00000, 0x00140000}, // xbl-aop@45e00000
+  {0x45fff000, 0x00001000}, // sec-apps@45fff000
+  {0x46000000, 0x00200000}, // smem@46000000
+  {0x46200000, 0x04900000}, // hyp-reserved@46200000
+  {0x4ab00000, 0x00500000}, // camera@4ab00000
+  {0x4b000000, 0x07e00000}, // modem@4b000000
+  {0x52e00000, 0x00500000}, // venus@52e00000
+  {0x53300000, 0x00200000}, // wlan-msa@53300000
+  {0x53500000, 0x01e00000}, // cdsp@53500000
+  {0x55300000, 0x01e00000}, // adsp@55300000
+  {0x57100000, 0x00010000}, // ipa-fw@57100000
+  {0x57110000, 0x00005000}, // ipa-gsi@57110000
+  {0x57115000, 0x00002000}, // gpu@57115000
+  // memory@5c000000 + memory@5cf00000 = XBL Display Reserved, excluded
+  {0x5e400000, 0x01400000},  // qseecom@5e400000
+  {0x5f800000, 0x01e00000},  // cdsp-sec@5f800000
+  {0x89b01000, 0x00200000},  // rmtfs@89b01000
+  {0xf3000000, 0x00400000},  // sdsp@f3000000
+  {0xf3400000, 0x00800000},  // adsp-shared@f3400000
+  {0x13fc00000, 0x00400000}, // qseecom-ta@13fc00000
+};
+
 STATIC CONST CARVEOUTS_REGION mSdm845[] = {
   {0x85700000, 0x00600000}, // hyp-mem@85700000
   {0x85e00000, 0x00100000}, // xbl-mem@85e00000
@@ -306,6 +330,7 @@ CONST CARVEOUTS_TABLE gCarveoutsSm8650 = TABLE (mSm8650);
 CONST CARVEOUTS_TABLE gCarveoutsSm8750 = TABLE (mSm8750);
 CONST CARVEOUTS_TABLE gCarveoutsQ7790  = TABLE (mQ7790);
 CONST CARVEOUTS_TABLE gCarveoutsSm6115 = TABLE (mSm6115);
+CONST CARVEOUTS_TABLE gCarveoutsSm6125 = TABLE (mSm6125);
 CONST CARVEOUTS_TABLE gCarveoutsSdm845 = TABLE (mSdm845);
 
 // XBL's splash framebuffer (Display Reserved) is never handed over, since
