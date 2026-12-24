@@ -43,6 +43,9 @@ extern CONST CARVEOUTS_TABLE gCarveoutsSm8650;
 extern CONST CARVEOUTS_TABLE gCarveoutsSm8750;
 extern CONST CARVEOUTS_TABLE gCarveoutsQ7790;
 extern CONST CARVEOUTS_TABLE gCarveoutsSm6115;
+// Mainline sm6125.dtsi, except hyp-reserved and rmtfs, which come from
+// ROCKNIX's Retroid Pocket Duo Lite DTS.
+extern CONST CARVEOUTS_TABLE gCarveoutsSm6125;
 // From mainline sdm845.dtsi (Linux 7.2), as there is no SDM845 device tree. XBL
 // leaves these out of its memory map, so the bank reclaim alone would give
 // hypervisor, TZ and remote processor memory to the OS.
