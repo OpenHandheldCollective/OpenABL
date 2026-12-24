@@ -14,8 +14,9 @@
 
 // AYANEO/KONKR panels, as XBL names them.
 STATIC CONST CHAR8 *CONST mOemPanels[] = {
-  "mdss_dsi_panel_ar14_", "mdss_dsi_ar06_",   "mdss_dsi_ar07_",
-  "mdss_dsi_kr04_",       "mdss_dsi_wt0630_",
+  "mdss_dsi_panel_ar14_", "mdss_dsi_ar02_",   "mdss_dsi_ar06_",
+  "mdss_dsi_ar07_",       "mdss_dsi_ar11_",   "mdss_dsi_ar16_",
+  "mdss_dsi_kr04_",       "mdss_dsi_wt0600_", "mdss_dsi_wt0630_",
 };
 
 STATIC VOID
