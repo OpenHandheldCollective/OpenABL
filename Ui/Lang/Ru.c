@@ -70,6 +70,9 @@ CONST LANG_STRINGS gLangRu = {
   .DeveloperOptionsPanelLines    = "Отключать питание панели",
   .DeveloperOptionsBootLog       = "Журнал загрузки на экране",
   .DeveloperOptionsSdDiagnostics = "Диагностика SD-карты",
+  .RetrainMemory                 = "Переобучить память",
+  .RetrainFailed                 =
+    "Не удалось стереть данные обучения памяти",
   .DeveloperOptionsReset         = "Сбросить настройки OpenABL",
   .DeveloperOptionsResetFailed   = "Не удалось сбросить настройки",
   .DeveloperOptionsStepsAway     = "До включения параметров разработчика осталось шагов: {}",
@@ -132,6 +135,12 @@ CONST LANG_STRINGS gLangRu = {
   .ConfirmEdlMsg         = "Экран останется выключенным. Для выхода потребуется ПК "
                            "с программатором Qualcomm.",
   .ConfirmEdl            = "Войти в EDL",
+  .ConfirmRetrainTitle = "Переобучить память?",
+  .ConfirmRetrainMsg =
+    "Стирает сохранённые тайминги ОЗУ и перезапускает загрузчик. "
+    "Устройство подберёт их заново, поэтому запуск займёт больше "
+    "времени. Не выключайте его.",
+  .ConfirmRetrain = "Переобучить",
   .Cancel                = "Отмена",
   .AblSettingFailed      = "ABL не смог изменить эту настройку",
   .AblModelFailed        = "ABL не смог сохранить модель устройства",

@@ -356,6 +356,30 @@ SConfirmEdl (
 }
 
 STATIC VOID
+SDeveloperOptions (
+  IN OUT APP *A,
+  IN UINT64   Now
+)
+{
+  (VOID)Now;
+  A->Settings.DeveloperOptions = TRUE;
+  A->FocusItem                 = ITEM_DEVELOPER_OPTIONS;
+  AppInput (A, INPUT_SELECT);
+  A->FocusItem = ITEM_RETRAIN_MEMORY;
+}
+
+STATIC VOID
+SConfirmRetrain (
+  IN OUT APP *A,
+  IN UINT64   Now
+)
+{
+  SDeveloperOptions (A, Now);
+  AppInput (A, INPUT_SELECT);
+  AppInput (A, INPUT_DOWN);
+}
+
+STATIC VOID
 SBooting (
   IN OUT APP *A,
   IN UINT64   Now
@@ -547,6 +571,8 @@ STATIC CONST struct {
   {"confirm-uninstall", SConfirmUninstall},
   {"confirm-uninstall-final", SConfirmUninstallFinal},
   {"confirm-edl", SConfirmEdl},
+  {"developer-options", SDeveloperOptions},
+  {"confirm-retrain", SConfirmRetrain},
   {"booting", SBooting},
   {"error-no-image", SErrorNoImage},
   {"uninstalling", SUninstalling},

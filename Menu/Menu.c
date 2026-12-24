@@ -25,6 +25,7 @@
 #include "Efi/NestedDisk.h"
 #include "Efi/Qcom.h"
 #include "Efi/Quirks.h"
+#include "Efi/RamTraining.h"
 #include "Efi/SysInfo.h"
 #include "Efi/Uninstall.h"
 #include "Efi/UsbHost.h"
@@ -1280,6 +1281,24 @@ RunCommand (
     // Every setting back to its default, from the restart on.
     if (SettingsReset () != EFI_SUCCESS) {
       AppOnFailed (&mApp, gStrings->DeveloperOptionsResetFailed);
+      break;
+    }
+    Status = Act (M, OPENABL_MENU_ACTION_RESTART_BOOTLOADER);
+    if (Status != EFI_SUCCESS && Status != EFI_NOT_READY) {
+      AppOnFailed (&mApp, gStrings->AblActionFailed);
+    }
+    break;
+  }
+  case COMMAND_RETRAIN_MEMORY: {
+    EFI_STATUS Status;
+
+    // Act would refuse the restart after ddr is already wiped.
+    if (FlashInProgress (M)) {
+      AppOnFailed (&mApp, gStrings->FlashInProgress);
+      break;
+    }
+    if (RamTrainingClear (gMenuEfiLog) != EFI_SUCCESS) {
+      AppOnFailed (&mApp, gStrings->RetrainFailed);
       break;
     }
     Status = Act (M, OPENABL_MENU_ACTION_RESTART_BOOTLOADER);

@@ -1191,7 +1191,7 @@ MenuDraw (IN OUT APP *A)
   BOOLEAN     Headers[MAX_ROWS];
   UINTN       Count = AppRows (A, Rows);
   UINTN       Focus = AppFocusedRow (A, Rows, Count);
-  LIST_STATE *State = A->Screen == SCREEN_DEVELOPER_OPTIONS
+  LIST_STATE *State = AppListScreen (A) == SCREEN_DEVELOPER_OPTIONS
                         ? &A->DeveloperOptionsList
                         : &A->Menu;
   RECT        Body = mView.Body;
@@ -1994,20 +1994,38 @@ SizeText (
 STATIC VOID
 OverlayDraw (IN CONST APP *A)
 {
-  BOOLEAN      Final  = A->Confirm == CONFIRM_UNINSTALL_FINAL;
-  BOOLEAN      Danger = A->Confirm == CONFIRM_UNINSTALL || Final;
-  ICON         CardIcon = Danger ? ICON_TRASH : ICON_CPU;
-  CONST CHAR8 *Title   = Final  ? gStrings->ConfirmUninstallFinalTitle
-                         : Danger ? gStrings->ConfirmUninstallTitle
-                                  : gStrings->ConfirmEdlTitle;
-  CONST CHAR8 *Message = Final  ? gStrings->ConfirmUninstallFinalMsg
-                         : Danger ? gStrings->ConfirmUninstallMsg
-                                  : gStrings->ConfirmEdlMsg;
-  CONST CHAR8 *Confirm = Final  ? gStrings->ConfirmUninstallFinal
-                         : Danger ? gStrings->ConfirmUninstall
-                                  : gStrings->ConfirmEdl;
+  BOOLEAN      Danger   = FALSE;
+  ICON         CardIcon = ICON_CPU;
+  CONST CHAR8 *Title    = gStrings->ConfirmEdlTitle;
+  CONST CHAR8 *Message  = gStrings->ConfirmEdlMsg;
+  CONST CHAR8 *Confirm  = gStrings->ConfirmEdl;
   UINTN        Parts =
     A->Confirm == CONFIRM_UNINSTALL ? A->CfwPartCount : 0;
+
+  switch (A->Confirm) {
+  case CONFIRM_UNINSTALL:
+    Danger   = TRUE;
+    CardIcon = ICON_TRASH;
+    Title    = gStrings->ConfirmUninstallTitle;
+    Message  = gStrings->ConfirmUninstallMsg;
+    Confirm  = gStrings->ConfirmUninstall;
+    break;
+  case CONFIRM_UNINSTALL_FINAL:
+    Danger   = TRUE;
+    CardIcon = ICON_TRASH;
+    Title    = gStrings->ConfirmUninstallFinalTitle;
+    Message  = gStrings->ConfirmUninstallFinalMsg;
+    Confirm  = gStrings->ConfirmUninstallFinal;
+    break;
+  case CONFIRM_RETRAIN_MEMORY:
+    CardIcon = ICON_REFRESH;
+    Title    = gStrings->ConfirmRetrainTitle;
+    Message  = gStrings->ConfirmRetrainMsg;
+    Confirm  = gStrings->ConfirmRetrain;
+    break;
+  case CONFIRM_EDL:
+    break;
+  }
 
   Fill (Rect (0, 0, mView.W, mView.H), 0x000000, 158);
   float CardW =
@@ -2287,7 +2305,7 @@ Build (IN OUT APP *A)
   INT32   W;
   INT32   H;
   BOOLEAN Footer  = HasFooter (A);
-  SCREEN  Screen  = A->Screen == SCREEN_CONFIRM ? SCREEN_MENU : A->Screen;
+  SCREEN  Screen  = AppListScreen (A);
   BOOLEAN WithBar = Screen == SCREEN_ENTRIES && A->Countdown;
 
   mView.App       = A;

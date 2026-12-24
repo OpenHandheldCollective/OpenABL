@@ -64,6 +64,17 @@ UninstallFindPartition (
   OUT UNINSTALL_PARTITION *Out
 );
 
+UINT64
+UninstallPartitionBytes (IN CONST UNINSTALL_PARTITION *Part);
+
+// Write, flush and read back. EFI_CRC_ERROR if it reads back different.
+EFI_STATUS
+UninstallWriteChecked (
+  IN CONST UNINSTALL_PARTITION *Part,
+  IN CONST UINT8               *Image,
+  IN UINTN                      Size
+);
+
 // Finds misc on any writable fixed disk with a primary GPT whose CRCs
 // pass: its disk and first and last block. FALSE if there is none, or more
 // than one, as then which one recovery reads is a guess.

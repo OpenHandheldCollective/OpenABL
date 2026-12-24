@@ -59,6 +59,7 @@ typedef enum {
   COMMAND_LOG,
   COMMAND_OPEN_MENU,         // leave Boot entries before a boot for the menu
   COMMAND_RESET_SETTINGS,    // deletes every setting, then restarts
+  COMMAND_RETRAIN_MEMORY,    // wipes the RAM training, then restarts
   COMMAND_USB_STORAGE_START, // shares Arg, a USB_TARGET, over USB
   COMMAND_USB_STORAGE_STOP,  // takes it back, and fastboot returns
 } COMMAND_KIND;
@@ -156,6 +157,7 @@ typedef enum {
   ITEM_PANEL_LINES,
   ITEM_BOOT_LOG,
   ITEM_SD_DIAGNOSTICS,
+  ITEM_RETRAIN_MEMORY,
   ITEM_RESET_SETTINGS,
   ITEM_DEVELOPER_OPTIONS_BACK, // leaves the developer options
   ITEM_POWER_OFF,
@@ -201,7 +203,8 @@ typedef enum {
 typedef enum {
   CONFIRM_UNINSTALL,
   CONFIRM_UNINSTALL_FINAL,
-  CONFIRM_EDL
+  CONFIRM_EDL,
+  CONFIRM_RETRAIN_MEMORY, // over the developer options
 } CONFIRM;
 
 // Scroll is the first row the list shows.
@@ -537,6 +540,10 @@ AppDesiredRotation (IN CONST APP *A);
 // "Show all device trees" if some are hidden, "Back".
 UINTN
 AppModelRows (IN CONST APP *A);
+
+// A->Screen, or the list behind a confirmation card.
+SCREEN
+AppListScreen (IN CONST APP *A);
 
 // Fills Rows (MAX_ROWS long) with the headers and items of the menu, or of
 // the developer options while they show, and returns the count.

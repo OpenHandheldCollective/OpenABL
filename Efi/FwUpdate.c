@@ -119,48 +119,6 @@ FindSlots (
   return FALSE;
 }
 
-STATIC UINT64
-PartBytes (IN CONST UNINSTALL_PARTITION *Part)
-{
-  return Part->Last < Part->First
-           ? 0
-           : (Part->Last - Part->First + 1) * Part->BlockIo->Media->BlockSize;
-}
-
-// Write, flush and read back. EFI_CRC_ERROR if it reads back different.
-STATIC EFI_STATUS
-WriteChecked (
-  IN CONST UNINSTALL_PARTITION *Part,
-  IN CONST UINT8               *Image,
-  IN UINTN                      Size
-)
-{
-  UINTN       BlockSize = Part->BlockIo->Media->BlockSize;
-  UINTN       Length    = (Size + BlockSize - 1) / BlockSize * BlockSize;
-  UINT8      *Padded    = AllocateZeroPool (Length);
-  OABL_BUFFER Back      = {0};
-  EFI_STATUS  Status;
-
-  if (!Padded) {
-    return EFI_OUT_OF_RESOURCES;
-  }
-  CopyMem (Padded, Image, Size);
-  Status = UninstallWrite (Part->BlockIo, Part->First, Padded, Length);
-  if (Status == EFI_SUCCESS) {
-    Status = Part->BlockIo->FlushBlocks (Part->BlockIo);
-  }
-  if (Status == EFI_SUCCESS) {
-    if (!UninstallRead (Part->BlockIo, Part->First, Length, &Back)) {
-      Status = EFI_DEVICE_ERROR;
-    } else if (CompareMem (Back.Data, Padded, Length) != 0) {
-      Status = EFI_CRC_ERROR;
-    }
-  }
-  BufferFree (&Back);
-  FreePool (Padded);
-  return Status;
-}
-
 // Inactive slot first. A slot that keeps failing gets the old image back.
 STATIC BOOLEAN
 Install (
@@ -179,14 +137,14 @@ Install (
       SPrint (Name, sizeof (Name), "abl_%c", Slots->Letter[Slot]);
     }
     for (UINTN Try = 0; Try < WRITE_TRIES && Status != EFI_SUCCESS; Try++) {
-      Status = WriteChecked (Part, Image.Ptr, Image.Len);
+      Status = UninstallWriteChecked (Part, Image.Ptr, Image.Len);
       LogPrint (
         Log, "firmware update: %s%s written and read back: %s", Name,
         Slot == 0 && Slots->Count > 1 ? " (active)" : "", STATUS_TEXT (Status)
       );
     }
     if (Status != EFI_SUCCESS) {
-      Status = WriteChecked (Part, Installed.Ptr, Installed.Len);
+      Status = UninstallWriteChecked (Part, Installed.Ptr, Installed.Len);
       LogPrint (
         Log, "firmware update: %s restored to the installed image: %s", Name,
         STATUS_TEXT (Status)
@@ -288,9 +246,10 @@ FwUpdateRun (
   } else if (!FindSlots (&Slots, Log)) {
     AsciiStrCopy (Check.Why, sizeof (Check.Why), "no abl partition");
   } else {
-    PartSize = PartBytes (&Slots.Part[0]);
-    if (Slots.Count > 1 && PartBytes (&Slots.Part[1]) < PartSize) {
-      PartSize = PartBytes (&Slots.Part[1]);
+    PartSize = UninstallPartitionBytes (&Slots.Part[0]);
+    if (Slots.Count > 1 &&
+        UninstallPartitionBytes (&Slots.Part[1]) < PartSize) {
+      PartSize = UninstallPartitionBytes (&Slots.Part[1]);
     }
     if (!UninstallRead (
           Slots.Part[0].BlockIo, Slots.Part[0].First,

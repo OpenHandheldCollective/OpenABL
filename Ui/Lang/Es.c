@@ -70,6 +70,9 @@ CONST LANG_STRINGS gLangEs = {
   .DeveloperOptionsPanelLines    = "Apagar alimentación del panel",
   .DeveloperOptionsBootLog       = "Registros de arranque en pantalla",
   .DeveloperOptionsSdDiagnostics = "Diagnóstico de la tarjeta SD",
+  .RetrainMemory                 = "Reentrenar la memoria",
+  .RetrainFailed                 =
+    "No se pudo borrar el entrenamiento de memoria",
   .DeveloperOptionsReset         = "Restablecer ajustes OpenABL",
   .DeveloperOptionsResetFailed   = "No se pudieron restablecer los ajustes",
   .DeveloperOptionsStepsAway     =
@@ -141,6 +144,12 @@ CONST LANG_STRINGS gLangEs = {
   .ConfirmEdlMsg = "La pantalla se mantendrá apagada en este modo. Necesitarás un ordenador "
                    "con herramientas de flasheo de Qualcomm para salir.",
   .ConfirmEdl    = "Entrar en EDL",
+  .ConfirmRetrainTitle = "¿Reentrenar la memoria?",
+  .ConfirmRetrainMsg =
+    "Borra los tiempos de RAM guardados y reinicia en el "
+    "bootloader. El dispositivo los vuelve a calcular, así que "
+    "tardará más en arrancar. No lo apagues.",
+  .ConfirmRetrain = "Reentrenar",
   .Cancel        = "Cancelar",
   .AblSettingFailed    = "El ABL no pudo cambiar ese ajuste",
   .AblModelFailed      = "El ABL no pudo guardar el modelo de dispositivo",

@@ -73,6 +73,9 @@ CONST LANG_STRINGS gLangEn = {
   .DeveloperOptionsPanelLines    = "Panel lines off",
   .DeveloperOptionsBootLog       = "Boot log on screen",
   .DeveloperOptionsSdDiagnostics = "SD card diagnostics",
+  .RetrainMemory                 = "Retrain memory",
+  .RetrainFailed                 =
+    "The memory training couldn't be cleared",
   .DeveloperOptionsReset         = "Reset OpenABL settings",
   .DeveloperOptionsResetFailed   = "The settings couldn't be reset",
   .DeveloperOptionsStepsAway     =
@@ -144,6 +147,12 @@ CONST LANG_STRINGS gLangEn = {
   .ConfirmEdlMsg = "The screen stays off in this mode. You'll need a computer "
                    "with Qualcomm flashing tools to leave it.",
   .ConfirmEdl    = "Enter EDL",
+  .ConfirmRetrainTitle = "Retrain memory?",
+  .ConfirmRetrainMsg =
+    "Clears the saved RAM timings and restarts into the "
+    "bootloader. The device works them out again, so this start "
+    "takes longer. Don't turn it off.",
+  .ConfirmRetrain = "Retrain",
   .Cancel        = "Cancel",
   .AblSettingFailed    = "The ABL couldn't change that setting",
   .AblModelFailed      = "The ABL couldn't save the device model",

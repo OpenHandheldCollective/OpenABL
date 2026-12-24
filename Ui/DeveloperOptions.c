@@ -31,6 +31,7 @@ DeveloperOptionsRows (
   Rows[Count++] = (ROW){.Item = ITEM_PANEL_LINES};
   Rows[Count++] = (ROW){.Item = ITEM_BOOT_LOG};
   Rows[Count++] = (ROW){.Item = ITEM_SD_DIAGNOSTICS};
+  Rows[Count++] = (ROW){.Item = ITEM_RETRAIN_MEMORY};
   Rows[Count++] = (ROW){.Item = ITEM_RESET_SETTINGS};
   Rows[Count++] = (ROW){.Item = ITEM_DEVELOPER_OPTIONS_BACK};
   return Count;
@@ -51,6 +52,11 @@ DeveloperOptionsItemView (
     View->Icon     = ICON_CPU;
     View->Label    = gStrings->DeveloperOptions;
     View->Trailing = TRAILING_NAVIGATE;
+    return;
+  case ITEM_RETRAIN_MEMORY:
+    View->Icon     = ICON_REFRESH;
+    View->Label    = gStrings->RetrainMemory;
+    View->Trailing = TRAILING_NONE;
     return;
   case ITEM_RESET_SETTINGS:
     View->Icon     = ICON_TRASH;
@@ -114,6 +120,11 @@ DeveloperOptionsActivate (
     A->Screen               = SCREEN_DEVELOPER_OPTIONS;
     A->DeveloperOptionsList = (LIST_STATE){0};
     A->FocusItem            = A->Caps.UsbHost ? ITEM_USB_LIVE : ITEM_QUIESCE;
+    return (COMMAND){.Kind = COMMAND_NONE};
+  case ITEM_RETRAIN_MEMORY:
+    A->Screen     = SCREEN_CONFIRM;
+    A->Confirm    = CONFIRM_RETRAIN_MEMORY;
+    A->ConfirmYes = FALSE;
     return (COMMAND){.Kind = COMMAND_NONE};
   case ITEM_RESET_SETTINGS:
     // No confirmation: whoever unlocked the developer options knows.

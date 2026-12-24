@@ -68,6 +68,9 @@ CONST LANG_STRINGS gLangKo = {
   .DeveloperOptionsPanelLines    = "패널 전원도 끄기",
   .DeveloperOptionsBootLog       = "화면에 부팅 로그 표시",
   .DeveloperOptionsSdDiagnostics = "SD 카드 진단",
+  .RetrainMemory                 = "메모리 재트레이닝",
+  .RetrainFailed                 =
+    "메모리 트레이닝 데이터를 지우지 못했습니다",
   .DeveloperOptionsReset         = "OpenABL 설정 초기화",
   .DeveloperOptionsResetFailed   = "설정을 초기화하지 못했습니다",
   .DeveloperOptionsStepsAway =
@@ -149,6 +152,11 @@ CONST LANG_STRINGS gLangKo = {
     "이 모드에서는 화면이 꺼져 있습니다. 모드를 종료하려면 Qualcomm "
     "플래싱 도구가 설치된 컴퓨터가 필요합니다.",
   .ConfirmEdl                = "EDL 진입",
+  .ConfirmRetrainTitle = "메모리를 재트레이닝할까요?",
+  .ConfirmRetrainMsg =
+    "저장된 RAM 타이밍을 지우고 부트로더로 재시작합니다. 타이밍을 다시 "
+    "계산하므로 시작이 더 오래 걸립니다. 전원을 끄지 마세요.",
+  .ConfirmRetrain = "실행",
   .Cancel                    = "취소",
   .AblSettingFailed          = "ABL이 설정을 변경하지 못했습니다",
   .AblModelFailed            = "ABL이 기기 모델을 저장하지 못했습니다",
