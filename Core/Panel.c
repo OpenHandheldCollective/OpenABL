@@ -139,6 +139,7 @@ PanelXmlFirmwareRotation (
 // Each is matched anywhere in DisplayPanelConfiguration. Add new panels
 // here.
 STATIC CONST CHAR8 *CONST mPortraitPanelsTurned90[] = {
+  "ch13726a_amoled",
   "innolux_td4328_1080p",
   "nv3051f_720p",
 };
