@@ -604,6 +604,16 @@ AppBootDetail (
   LangFill (Out, Cap, gStrings->LookingOn, &Source, 1);
 }
 
+SCREEN
+AppListScreen (IN CONST APP *A)
+{
+  if (A->Screen != SCREEN_CONFIRM) {
+    return A->Screen;
+  }
+  return A->Confirm == CONFIRM_RETRAIN_MEMORY ? SCREEN_DEVELOPER_OPTIONS
+                                              : SCREEN_MENU;
+}
+
 UINTN
 AppRows (
   IN CONST APP *A,
@@ -614,7 +624,7 @@ AppRows (
   CONST SETTINGS_CAPS *Caps     = &A->Caps;
   UINTN                Count    = 0;
 
-  if (A->Screen == SCREEN_DEVELOPER_OPTIONS) {
+  if (AppListScreen (A) == SCREEN_DEVELOPER_OPTIONS) {
     return DeveloperOptionsRows (A, Rows);
   }
 
@@ -890,6 +900,7 @@ AppItemView (
   case ITEM_PANEL_LINES:
   case ITEM_BOOT_LOG:
   case ITEM_SD_DIAGNOSTICS:
+  case ITEM_RETRAIN_MEMORY:
   case ITEM_RESET_SETTINGS:
   case ITEM_DEVELOPER_OPTIONS_BACK:
     DeveloperOptionsItemView (A, Item, View);
@@ -990,6 +1001,7 @@ Activate (
   case ITEM_PANEL_LINES:
   case ITEM_BOOT_LOG:
   case ITEM_SD_DIAGNOSTICS:
+  case ITEM_RETRAIN_MEMORY:
   case ITEM_RESET_SETTINGS:
   case ITEM_DEVELOPER_OPTIONS_BACK:
     return DeveloperOptionsActivate (A, Item);
@@ -1242,10 +1254,10 @@ ConfirmInput (
     A->ConfirmYes = !A->ConfirmYes;
     return None ();
   case INPUT_BACK:
-    A->Screen = SCREEN_MENU;
+    A->Screen = AppListScreen (A);
     return None ();
   case INPUT_SELECT:
-    A->Screen = SCREEN_MENU;
+    A->Screen = AppListScreen (A);
     if (!A->ConfirmYes) {
       return None ();
     }
@@ -1258,6 +1270,9 @@ ConfirmInput (
     if (A->Confirm == CONFIRM_UNINSTALL_FINAL) {
       A->Screen = SCREEN_UNINSTALLING;
       return Command (COMMAND_UNINSTALL_CFW, 0);
+    }
+    if (A->Confirm == CONFIRM_RETRAIN_MEMORY) {
+      return Command (COMMAND_RETRAIN_MEMORY, 0);
     }
     return Command (COMMAND_REBOOT, REBOOT_EDL);
   }

@@ -70,6 +70,9 @@ CONST LANG_STRINGS gLangZhHans = {
   .DeveloperOptionsPanelLines    = "关闭面板背光与供电",
   .DeveloperOptionsBootLog       = "屏幕显示启动日志",
   .DeveloperOptionsSdDiagnostics = "SD 卡诊断",
+  .RetrainMemory                 = "重新训练内存",
+  .RetrainFailed                 =
+    "内存训练数据未能清除",
   .DeveloperOptionsReset         = "重置 OpenABL 设置",
   .DeveloperOptionsResetFailed   = "设置未能重置",
   .DeveloperOptionsStepsAway     = "再按 {} 次即可解锁开发者选项",
@@ -131,6 +134,11 @@ CONST LANG_STRINGS gLangZhHans = {
   .ConfirmEdlTitle       = "确认进入 9008 模式（EDL）？",
   .ConfirmEdlMsg = "此模式下屏幕保持关闭，需要用电脑上的高通刷机工具才能退出。",
   .ConfirmEdl    = "进入",
+  .ConfirmRetrainTitle = "重新训练内存？",
+  .ConfirmRetrainMsg =
+    "清除已保存的内存时序并重启到引导程序。设备会重新计算时序，"
+    "因此本次启动时间较长。请勿关闭设备。",
+  .ConfirmRetrain = "重新训练",
   .Cancel        = "取消",
   .AblSettingFailed    = "ABL 无法更改该设置",
   .AblModelFailed      = "ABL 无法保存设备型号",

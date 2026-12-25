@@ -88,6 +88,8 @@ typedef struct _LANG_STRINGS {
   CONST CHAR8 *DeveloperOptionsPanelLines;
   CONST CHAR8 *DeveloperOptionsBootLog;
   CONST CHAR8 *DeveloperOptionsSdDiagnostics;
+  CONST CHAR8 *RetrainMemory;
+  CONST CHAR8 *RetrainFailed;
   CONST CHAR8 *DeveloperOptionsReset;
   CONST CHAR8 *DeveloperOptionsResetFailed;
   CONST CHAR8 *DeveloperOptionsStepsAway;
@@ -146,6 +148,9 @@ typedef struct _LANG_STRINGS {
   CONST CHAR8 *ConfirmEdlTitle;
   CONST CHAR8 *ConfirmEdlMsg;
   CONST CHAR8 *ConfirmEdl;
+  CONST CHAR8 *ConfirmRetrainTitle;
+  CONST CHAR8 *ConfirmRetrainMsg;
+  CONST CHAR8 *ConfirmRetrain;
   CONST CHAR8 *Cancel;
   CONST CHAR8 *AblSettingFailed;
   CONST CHAR8 *AblModelFailed;

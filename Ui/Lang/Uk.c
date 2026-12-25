@@ -70,6 +70,9 @@ CONST LANG_STRINGS gLangUk = {
   .DeveloperOptionsPanelLines    = "Вимикати підсвічування та живлення екрана",
   .DeveloperOptionsBootLog       = "Журнал завантаження на екрані",
   .DeveloperOptionsSdDiagnostics = "Діагностика карти пам'яті",
+  .RetrainMemory                 = "Перенавчити пам'ять",
+  .RetrainFailed                 =
+    "Не вдалося стерти дані навчання пам'яті",
   .DeveloperOptionsReset         = "Скинути налаштування OpenABL",
   .DeveloperOptionsResetFailed   = "Не вдалося скинути налаштування",
   .DeveloperOptionsStepsAway     =
@@ -142,6 +145,12 @@ CONST LANG_STRINGS gLangUk = {
   .ConfirmEdlMsg = "Екран залишиться вимкненим в цьому режимі. Вам знадобиться комп'ютер "
                    "з програмним забезпеченням для прошивки Qualcomm, щоб вийти.",
   .ConfirmEdl    = "Перейти в EDL",
+  .ConfirmRetrainTitle = "Перенавчити пам'ять?",
+  .ConfirmRetrainMsg =
+    "Стирає збережені таймінги ОЗП і перезапускає завантажувач. "
+    "Пристрій підбере їх заново, тому запуск триватиме довше. "
+    "Не вимикайте його.",
+  .ConfirmRetrain = "Перенавчити",
   .Cancel        = "Скасувати",
   .AblSettingFailed    = "Не вдалося зберегти налаштування",
   .AblModelFailed      = "Не вдалося зберегти модель пристрою",

@@ -70,6 +70,9 @@ CONST LANG_STRINGS gLangJa = {
   .DeveloperOptionsPanelLines    = "パネル電源オフ",
   .DeveloperOptionsBootLog       = "画面に起動ログを表示",
   .DeveloperOptionsSdDiagnostics = "SD カード診断",
+  .RetrainMemory                 = "メモリを再トレーニング",
+  .RetrainFailed                 =
+    "メモリのトレーニングデータを消去できませんでした",
   .DeveloperOptionsReset         = "OpenABL 設定をリセット",
   .DeveloperOptionsResetFailed   = "設定をリセットできませんでした",
   .DeveloperOptionsStepsAway     = "開発者向けオプションの有効化まであと {} ステップです",
@@ -132,6 +135,11 @@ CONST LANG_STRINGS gLangJa = {
   .ConfirmEdlMsg         = "このモードでは画面が消灯します。終了するには PC と Qualcomm "
                            "書き込みツールが必要です。",
   .ConfirmEdl            = "EDL に入る",
+  .ConfirmRetrainTitle = "メモリを再トレーニングしますか？",
+  .ConfirmRetrainMsg =
+    "保存された RAM のタイミングを消去し、ブートローダーを再起動します。"
+    "再計算のため起動に時間がかかります。電源を切らないでください。",
+  .ConfirmRetrain = "実行",
   .Cancel                = "キャンセル",
   .AblSettingFailed      = "ABL が設定を変更できませんでした",
   .AblModelFailed        = "ABL がデバイスモデルを保存できませんでした",

@@ -497,6 +497,47 @@ UninstallFindPartition (
   return Found;
 }
 
+UINT64
+UninstallPartitionBytes (IN CONST UNINSTALL_PARTITION *Part)
+{
+  return Part->Last < Part->First
+           ? 0
+           : (Part->Last - Part->First + 1) * Part->BlockIo->Media->BlockSize;
+}
+
+EFI_STATUS
+UninstallWriteChecked (
+  IN CONST UNINSTALL_PARTITION *Part,
+  IN CONST UINT8               *Image,
+  IN UINTN                      Size
+)
+{
+  UINTN       BlockSize = Part->BlockIo->Media->BlockSize;
+  UINTN       Length    = (Size + BlockSize - 1) / BlockSize * BlockSize;
+  UINT8      *Padded    = AllocateZeroPool (Length);
+  OABL_BUFFER Back      = {0};
+  EFI_STATUS  Status;
+
+  if (!Padded) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+  CopyMem (Padded, Image, Size);
+  Status = UninstallWrite (Part->BlockIo, Part->First, Padded, Length);
+  if (Status == EFI_SUCCESS) {
+    Status = Part->BlockIo->FlushBlocks (Part->BlockIo);
+  }
+  if (Status == EFI_SUCCESS) {
+    if (!UninstallRead (Part->BlockIo, Part->First, Length, &Back)) {
+      Status = EFI_DEVICE_ERROR;
+    } else if (CompareMem (Back.Data, Padded, Length) != 0) {
+      Status = EFI_CRC_ERROR;
+    }
+  }
+  BufferFree (&Back);
+  FreePool (Padded);
+  return Status;
+}
+
 BOOLEAN
 UninstallFindMisc (
   OUT EFI_BLOCK_IO_PROTOCOL **Found,

@@ -70,6 +70,9 @@ CONST LANG_STRINGS gLangFr = {
   .DeveloperOptionsPanelLines    = "Couper l'alimentation de l'écran",
   .DeveloperOptionsBootLog       = "Journal de démarrage à l'écran",
   .DeveloperOptionsSdDiagnostics = "Diagnostic de la carte SD",
+  .RetrainMemory                 = "Réentraîner la mémoire",
+  .RetrainFailed                 =
+    "L'entraînement de la mémoire n'a pas pu être effacé",
   .DeveloperOptionsReset         = "Réinitialiser les paramètres OpenABL",
   .DeveloperOptionsResetFailed   =
     "Les paramètres n'ont pas pu être réinitialisés",
@@ -156,6 +159,12 @@ CONST LANG_STRINGS gLangFr = {
                    "d'un ordinateur équipé des outils de flashage Qualcomm "
                    "pour en sortir.",
   .ConfirmEdl    = "Passer en mode EDL",
+  .ConfirmRetrainTitle = "Réentraîner la mémoire ?",
+  .ConfirmRetrainMsg =
+    "Efface les réglages de RAM enregistrés et redémarre dans le "
+    "chargeur d'amorçage. L'appareil les recalcule, ce démarrage "
+    "est donc plus long. Ne l'éteignez pas.",
+  .ConfirmRetrain = "Réentraîner",
   .Cancel        = "Annuler",
   .AblSettingFailed    = "L'ABL n'a pas pu modifier ce paramètre",
   .AblModelFailed      = "L'ABL n'a pas pu enregistrer le modèle de l'appareil",
