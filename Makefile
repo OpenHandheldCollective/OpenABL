@@ -48,7 +48,13 @@ SRCS := $(sort $(foreach d,$(DIRS),$(shell find $(d) -name '*.c')))
 # microui's object is shared; the program's are kept per set of DEFINES.
 OBJ := build/obj
 MICROUI_OBJ := $(OBJ)/microui/microui.o
-OWN_OBJS := $(patsubst %.c,$(OBJ)/$(VARIANT)/%.o,$(SRCS)) $(OBJ)/$(VARIANT)/assets.o
+OWN_OBJS := $(patsubst %.c,$(OBJ)/$(VARIANT)/%.o,$(SRCS)) $(OBJ)/$(VARIANT)/assets.o \
+	$(OBJ)/varrt/asset.o
+
+# The menu copies the runtime variable driver into memory as is, so it must
+# have no base relocations. flatpe.py checks that.
+VARRT_SRCS := VarRt/VarRt.c Core/VarStore.c
+VARRT_OBJS := $(patsubst %.c,$(OBJ)/varrt/%.o,$(VARRT_SRCS))
 
 # Includes are relative to the repository root ("Core/Gpt.h").
 BASE_FLAGS := -target aarch64-unknown-windows -ffreestanding -fno-stack-protector \
@@ -105,7 +111,25 @@ $(OBJ)/$(VARIANT)/assets.c: Scripts/bin2c.py $(FONT) $(CJK_FONT)
 $(OBJ)/$(VARIANT)/assets.o: $(OBJ)/$(VARIANT)/assets.c
 	$(CC) $(BASE_FLAGS) -c $< -o $@
 
--include $(OWN_OBJS:.o=.d)
+$(OBJ)/varrt/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(OWN_FLAGS) -c $< -o $@
+
+$(OBJ)/varrt/varrt.efi: $(VARRT_OBJS)
+	$(LD) /entry:VarRtEntry /nodefaultlib /machine:arm64 /opt:ref \
+		/subsystem:efi_runtime_driver /out:$@ $^
+
+$(OBJ)/varrt/varrt.bin: Scripts/flatpe.py $(OBJ)/varrt/varrt.efi
+	$(PYTHON) Scripts/flatpe.py $(OBJ)/varrt/varrt.efi $@
+	@echo "$@ ($$(wc -c < $@) bytes)"
+
+$(OBJ)/varrt/asset.c: Scripts/bin2c.py $(OBJ)/varrt/varrt.bin
+	$(PYTHON) Scripts/bin2c.py VarRt=$(OBJ)/varrt/varrt.bin > $@
+
+$(OBJ)/varrt/asset.o: $(OBJ)/varrt/asset.c
+	$(CC) $(BASE_FLAGS) -c $< -o $@
+
+-include $(OWN_OBJS:.o=.d) $(VARRT_OBJS:.o=.d)
 
 # Host simulator, using the C library's allocator.
 SIM_DIRS := Base Ui Gfx View Sim Host
@@ -139,12 +163,20 @@ $(OBJ)/sim-$(VARIANT)/assets.o: $(OBJ)/$(VARIANT)/assets.c
 TEST_SRCS := Tests/FwUpdate.c Core/Sha2.c Core/AblImage.c Core/FwUpdate.c \
 	Core/EfiData.c $(sort $(wildcard Base/*.c)) Host/Host.c
 
-test: build/test/openabl-test
+VARSTORE_TEST_SRCS := Tests/VarStore.c Core/VarStore.c \
+	$(sort $(wildcard Base/*.c)) Host/Host.c
+
+test: build/test/openabl-test build/test/openabl-test-varstore
 	build/test/openabl-test
+	build/test/openabl-test-varstore
 build/test/openabl-test: $(TEST_SRCS) $(wildcard Base/*.h Core/*.h)
 	@mkdir -p $(@D)
 	$(HOSTCC) -O1 -g -std=gnu11 -I. -Wall -Wextra -Wno-unused-parameter -Werror \
 		-o $@ $(TEST_SRCS) -lm
+build/test/openabl-test-varstore: $(VARSTORE_TEST_SRCS) $(wildcard Base/*.h Core/*.h)
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g -std=gnu11 -I. -Wall -Wextra -Wno-unused-parameter -Werror \
+		-o $@ $(VARSTORE_TEST_SRCS) -lm
 
 clean:
 	rm -rf build/obj build/menu build/sim build/test

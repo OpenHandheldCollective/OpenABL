@@ -116,16 +116,15 @@ timeouts apply, and `LoaderConfigTimeoutOneShot` is left for it.
 - Boot counting (`name+3.conf`) follows
   [Automatic Boot Assessment](https://systemd.io/AUTOMATIC_BOOT_ASSESSMENT/),
   and the [Boot Loader Interface](https://systemd.io/BOOT_LOADER_INTERFACE/)
-  variables are set. Linux reaches the UEFI variables only through its
-  QSEECOM driver (`qcom_qseecom_uefisecapp`), which needs the SoC on
-  `qcom_scm`'s allowlist; the kernel patch in `Linux/` adds OpenABL's
-  chipsets.
+  variables are set.
+- Linux gets the UEFI variables from the start, the initrd included (see
+  [EFI variables in Linux](#efi-variables-in-linux)).
 - Linux finds the ABL's version in the ESRT:
   `/sys/firmware/efi/esrt/entries/entry0/fw_version` (major << 16 | minor),
   and the last update's result in `last_attempt_version` and
   `last_attempt_status`.
-- An `EFI_RT_PROPERTIES_TABLE` tells Linux which runtime services XBL
-  lacks: `SetVirtualAddressMap` on SDM845, all of them on SM6115.
+- An `EFI_RT_PROPERTIES_TABLE` tells Linux which runtime services are
+  missing on chips whose XBL lacks some.
 - The display: a `splash_region` (or `cont_splash_region`) in the kernel's
   devicetree keeps XBL's splash on screen and is pointed at its
   framebuffer, as Qualcomm's ABL does for Android. Without one the display
@@ -254,6 +253,55 @@ wrong image, 5 bad SHA-256, 7 battery low, 1 anything else (see the log).
 
 Only images with the image tag can be installed this way, so the first one
 has to be flashed with fastboot.
+
+## EFI variables in Linux
+
+XBL's variable services stop once the OS has the machine. Without help,
+Linux only gets its variables (`/sys/firmware/efi/efivars`) when its
+QSEECOM driver loads: late, after the initrd has needed them, and only on
+SoCs on `qcom_scm`'s allowlist. So before a boot OpenABL starts its own
+variable services in XBL's place:
+
+- Until the OS takes over they pass every call on to XBL, keeping a copy
+  in RAM of the variables with runtime access.
+- After that they answer from the copy, so Linux registers its variables
+  at boot as on a PC and the initrd has them.
+- What Linux changes is published as `VarToFile`, for the file
+  `RTStorageVolatile` names on the ESP, `openabl/efivars.bin`: the
+  file-backed store EBBR describes, as U-Boot uses. OpenABL makes the file
+  on the drive it boots from, and at the next boot, before it reads any
+  variable, writes the changes into XBL's store.
+
+Only these are taken from the file, non-volatile with boot and runtime
+access: `Boot####`, `BootOrder` and `BootNext`; the Boot Loader
+Interface's `LoaderEntryOneShot`, `LoaderEntryDefault`,
+`LoaderConfigTimeout` and `LoaderConfigTimeoutOneShot`; and systemd's
+`FactoryResetRequest`. Each file carries an id and a generation kept in
+`misc`, so a file from another device, or one already applied, is ignored.
+
+efivar 40 and later (`efibootmgr`) saves the file after each change. For
+everything else (`bootctl`, `systemctl reboot --boot-loader-entry=`),
+install `Linux/openabl-efivars` and its units, which save it when a
+variable changes and at shutdown:
+
+```bash
+install -m 755 Linux/openabl-efivars /usr/bin/
+install -m 644 Linux/systemd/openabl-efivars* /etc/systemd/system/
+systemctl enable openabl-efivars.path openabl-efivars.service openabl-efivars-shutdown.service
+```
+
+`openabl-efivars --status` says how many changes wait for the next boot
+and whether they're saved. If OpenABL couldn't start its services, the
+OS gets XBL's, and where it can read those (with the kernel patch),
+`OpenABLVarRtError-b2ac5fc9-92b7-4acd-aeac-11e818c3130c` says why. With
+*Boot log on screen* the reason shows on screen too.
+
+- The copy holds 256 KiB of variables. One variable may be as large as
+  XBL allows.
+- Not on chips where none of XBL's runtime services work. Linux would
+  still map XBL's runtime code for every call.
+- The kernel patch in `Linux/` isn't needed for this. With it,
+  `qcom_qseecom_uefisecapp` finds the variables taken and doesn't load.
 
 ## Future direction
 

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Saves the variables whenever Linux changes one.
+[Unit]
+Description=Watch the EFI variables for OpenABL
+ConditionPathExists=/sys/firmware/efi/efivars/RTStorageVolatile-b2ac5fc9-92b7-4acd-aeac-11e818c3130c
+
+[Path]
+PathChanged=/sys/firmware/efi/efivars
+
+[Install]
+WantedBy=multi-user.target

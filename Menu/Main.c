@@ -26,6 +26,7 @@
 #include "Efi/Input.h"
 #include "Efi/Qcom.h"
 #include "Efi/Quirks.h"
+#include "Efi/RtVars.h"
 #include "Efi/UsbHost.h"
 #include "Efi/Files.h"
 #include "Core/FwUpdate.h"
@@ -67,6 +68,10 @@ LogToSink (
 {
   (VOID)Context;
   MenuLog ("%s", Line);
+  // Mirror the log to the serial console when the boot log is on screen.
+  if (SerialOnScreen ()) {
+    SerialLog ("%s", Line);
+  }
 }
 
 CONST LOG_SINK gMenuEfiLog = {LogToSink, NULL};
@@ -139,6 +144,20 @@ MenuBootVolumes (
   *Count   = Handles.Count;
 }
 
+// Applies the OS's saved variable changes (Efi/RtVars.h) from the allowed
+// drives. Storage must be ready, and anything that reads variables comes
+// after.
+STATIC VOID
+VariablesFromOs (IN CONST MENU_BOOT_CONTEXT *Ctx)
+{
+  EFI_HANDLE *Volumes;
+  UINTN       Count;
+
+  MenuBootVolumes (Ctx, &Volumes, &Count);
+  RtVarsApply (Volumes, Count, gMenuEfiLog);
+  FreePool (Volumes);
+}
+
 // Sets up Keymaster, installs the model's devicetree and reclaims memory
 // just before an image starts. If it returns, ReturnedToMenu reserves XBL's
 // staging region again.
@@ -158,6 +177,8 @@ HandoverBefore (
     .Version       = Ctx->Version,
   };
 
+  // Runtime variables first, before anything else talks to TrustZone.
+  HandoverVariables (Fs, gMenuEfiLog);
   // Lets Linux use Android's storage keys. Once per boot; the ABL skips it
   // on a locked device, and a failure only costs that.
   MenuHostAction (Ctx->Host, OPENABL_MENU_ACTION_NATIVE_KEYMASTER);
@@ -355,6 +376,8 @@ BootDrives (IN CONST MENU_HOST *Host)
   if (!BootContextOf (Host, &Ctx)) {
     return EFI_NOT_READY;
   }
+  // USB host is up by now, in case the file is on a USB drive.
+  VariablesFromOs (&Ctx);
   MenuBootVolumes (&Ctx, &Volumes, &Count);
   if (!Count) {
     FreePool (Volumes);
@@ -744,6 +767,16 @@ EntriesBeforeBoot (
   UINT32            Seconds;
   MENU_END          End;
 
+  if (!BootContextOf (Host, &Ctx)) {
+    return TRUE;
+  }
+  QuirksPrepareStorage (QuirksChipId (), gMenuEfiLog);
+  // LinuxBoot finds USB host up and keeps it.
+  if (Usb) {
+    UsbHostOn ();
+  }
+  // First, as the OS may have changed the variables read below.
+  VariablesFromOs (&Ctx);
   // A pick from before a restart, or an entry the OS asked for, boots now.
   if (SettingsFlagGet (SETTINGS_FLAG_BOOT_ENTRY_ONCE, &Pick)) {
     BufferFree (&Pick);
@@ -754,14 +787,6 @@ EntriesBeforeBoot (
     FreePool (OneShot);
     MenuLog ("menu timeout: skipped for LoaderEntryOneShot");
     return TRUE;
-  }
-  if (!BootContextOf (Host, &Ctx)) {
-    return TRUE;
-  }
-  QuirksPrepareStorage (QuirksChipId (), gMenuEfiLog);
-  // LinuxBoot finds USB host up and keeps it.
-  if (Usb) {
-    UsbHostOn ();
   }
   Menu = LoaderMenu (&Ctx, &Seconds);
   if (Menu == BLS_MENU_HIDDEN) {

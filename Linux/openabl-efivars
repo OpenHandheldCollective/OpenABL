@@ -1,0 +1,152 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026-present Open Handheld Collective
+#   https://github.com/OpenHandheldCollective
+
+# Saves the EFI variables Linux changed so OpenABL can write them into the
+# firmware's store at the next boot.
+#
+#   openabl-efivars [--esp DIR] [--quiet]
+#   openabl-efivars --status
+#
+# OpenABL publishes the changes as VarToFile, the file-backed store EBBR
+# describes. This copies it to the file RTStorageVolatile names, on the ESP
+# OpenABL booted from. efivar 40+ does that itself, so this covers the other
+# tools, such as bootctl, and runs from the openabl-efivars units.
+
+set -eu
+
+VARS=/sys/firmware/efi/efivars
+# EBBR's vendor GUID for the file-backed store, which U-Boot uses too.
+STORE=b2ac5fc9-92b7-4acd-aeac-11e818c3130c
+# Boot Loader Interface GUID.
+LOADER=4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+
+QUIET=0
+die() { echo "openabl-efivars: $*" >&2; exit 1; }
+say() { [ "$QUIET" = 1 ] || echo "openabl-efivars: $*"; }
+
+usage() {
+  echo "usage: openabl-efivars [--esp DIR] [--quiet]" >&2
+  echo "       openabl-efivars --status" >&2
+  exit 2
+}
+
+# Variable data without efivarfs's 4-byte attributes.
+value() { tail -c +5 "$VARS/$1"; }
+
+# File name relative to the ESP. Empty unless OpenABL's store is running.
+file_name() {
+  [ -r "$VARS/RTStorageVolatile-$STORE" ] || return 0
+  value "RTStorageVolatile-$STORE" | tr -d '\000'
+}
+
+# PARTUUID OpenABL booted from, lowercase, or empty.
+boot_partuuid() {
+  [ -r "$VARS/LoaderDevicePartUUID-$LOADER" ] || return 0
+  value "LoaderDevicePartUUID-$LOADER" | tr -d '\000' | tr A-F a-f
+}
+
+# Some systems mount the boot partition only on first use, so findmnt
+# doesn't list it until something reads it. Touch only the automount for
+# PARTUUID $1.
+wake_automount() {
+  command -v systemctl > /dev/null 2>&1 || return 0
+  dev=$(readlink -f "/dev/disk/by-partuuid/$1" 2> /dev/null) || return 0
+  [ -b "$dev" ] || return 0
+  for unit in $(systemctl list-units --type=automount --plain --no-legend 2> /dev/null | awk '{print $1}'); do
+    mount=${unit%.automount}.mount
+    what=$(systemctl show -p What --value "$mount" 2> /dev/null) || continue
+    [ -n "$what" ] && [ "$(readlink -f "$what" 2> /dev/null)" = "$dev" ] || continue
+    where=$(systemctl show -p Where --value "$mount" 2> /dev/null)
+    [ -n "$where" ] && ls "$where" > /dev/null 2>&1 || :
+  done
+}
+
+# Sets ESP to the one that has the file OpenABL made. It tries --esp, then the
+# boot partition's mount point, then /efi, /boot/efi and /boot on that partition.
+find_esp() {
+  part=$(boot_partuuid)
+  if [ -n "$ESP" ]; then
+    [ -f "$ESP/$NAME" ] || die "$ESP/$NAME doesn't exist (OpenABL makes it on the drive it boots from)"
+    return
+  fi
+  if [ -n "$part" ]; then
+    wake_automount "$part"
+    for dir in $(findmnt -n -l -o TARGET -S "PARTUUID=$part" 2> /dev/null || :); do
+      [ -f "$dir/$NAME" ] && ESP=$dir && return
+    done
+  fi
+  for dir in /efi /boot/efi /boot; do
+    [ -f "$dir/$NAME" ] || continue
+    if [ -n "$part" ]; then
+      [ "$(findmnt -n -o PARTUUID --target "$dir" 2> /dev/null | tr A-F a-f)" = "$part" ] || continue
+    fi
+    ESP=$dir
+    return
+  done
+  die "no mounted ESP has $NAME${part:+ (OpenABL booted from PARTUUID=$part)}; mount it or pass --esp"
+}
+
+# Little-endian UINT32 at byte offset $1 of VarToFile.
+u32() {
+  value "VarToFile-$STORE" | od -A n -t u4 -j "$1" -N 4 | tr -d ' '
+}
+
+# CRC and length of a file. Uses cksum because some systems ship without cmp.
+sum_of() {
+  cksum < "$1" 2> /dev/null || :
+}
+
+status() {
+  [ -n "$NAME" ] || die "OpenABL's runtime variables aren't running (no RTStorageVolatile)"
+  echo "file:       $NAME"
+  echo "generation: $(u32 24)"
+  echo "changes:    $(u32 28) for OpenABL to apply at the next boot"
+  if (find_esp) > /dev/null 2>&1; then
+    find_esp
+    if [ "$(value "VarToFile-$STORE" | cksum)" = "$(sum_of "$ESP/$NAME")" ]; then
+      echo "ESP:        $ESP, saved"
+    else
+      echo "ESP:        $ESP, not saved yet"
+    fi
+  else
+    echo "ESP:        not found"
+  fi
+}
+
+ESP="" STATUS=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --esp) [ $# -ge 2 ] || usage; ESP=$2; shift ;;
+    --quiet) QUIET=1 ;;
+    --status) STATUS=1 ;;
+    *) usage ;;
+  esac
+  shift
+done
+
+NAME=$(file_name)
+if [ "$STATUS" = 1 ]; then
+  status
+  exit 0
+fi
+if [ -z "$NAME" ]; then
+  say "OpenABL's runtime variables aren't running: nothing to save"
+  exit 0
+fi
+case $NAME in
+  /* | *..*) die "RTStorageVolatile names '$NAME', which isn't under the ESP" ;;
+esac
+find_esp
+TARGET=$ESP/$NAME
+NEW=$TARGET.new
+value "VarToFile-$STORE" > "$NEW" || { rm -f "$NEW"; die "can't read VarToFile"; }
+if [ "$(sum_of "$NEW")" = "$(sum_of "$TARGET")" ]; then
+  rm -f "$NEW"
+  exit 0
+fi
+sync "$NEW" 2> /dev/null || sync
+mv "$NEW" "$TARGET"
+sync "$(dirname "$TARGET")" 2> /dev/null || sync
+say "saved to $TARGET"

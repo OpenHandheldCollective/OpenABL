@@ -580,6 +580,88 @@ FilesDelete (
   return File->Delete (File);
 }
 
+EFI_STATUS
+FilesWrite (
+  IN EFI_HANDLE   Fs,
+  IN CONST CHAR8 *Path,
+  IN CONST VOID  *Data,
+  IN UINTN        Size
+)
+{
+  CHAR16            *WidePath = Ucs2 (Path);
+  CHAR16            *Part;
+  EFI_FILE_PROTOCOL *Dir;
+  EFI_FILE_PROTOCOL *File = NULL;
+  EFI_FILE_INFO     *Info;
+  UINTN              Written;
+  EFI_STATUS         Status;
+
+  if (!WidePath) {
+    return EFI_INVALID_PARAMETER;
+  }
+  Dir = Root (Fs);
+  if (!Dir) {
+    FreePool (WidePath);
+    return EFI_NOT_FOUND;
+  }
+  // Each directory on the way, made if missing.
+  Part = WidePath[0] == L'\\' ? WidePath + 1 : WidePath;
+  for (CHAR16 *Sep = Part; *Sep; Sep++) {
+    EFI_FILE_PROTOCOL *Next;
+
+    if (*Sep != L'\\') {
+      continue;
+    }
+    *Sep   = 0;
+    Status = Dir->Open (
+      Dir, &Next, Part,
+      EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE,
+      EFI_FILE_DIRECTORY
+    );
+    Dir->Close (Dir);
+    if (Status != EFI_SUCCESS) {
+      FreePool (WidePath);
+      return Status;
+    }
+    Dir  = Next;
+    Part = Sep + 1;
+  }
+  Status = Dir->Open (
+    Dir, &File, Part,
+    EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE, 0
+  );
+  Dir->Close (Dir);
+  FreePool (WidePath);
+  if (Status != EFI_SUCCESS) {
+    return Status;
+  }
+  if (Kind (File) != 1) {
+    File->Close (File);
+    return EFI_ACCESS_DENIED;
+  }
+  // Truncate first, as the new content may be shorter.
+  Status = FileInfo (File, &Info);
+  if (Status == EFI_SUCCESS) {
+    if (Info->FileSize) {
+      Info->FileSize = 0;
+      Status = File->SetInfo (File, &gEfiFileInfoGuid, (UINTN)Info->Size, Info);
+    }
+    FreePool (Info);
+  }
+  if (Status == EFI_SUCCESS) {
+    Written = Size;
+    Status  = File->Write (File, &Written, (VOID *)Data);
+    if (Status == EFI_SUCCESS && Written != Size) {
+      Status = EFI_DEVICE_ERROR;
+    }
+  }
+  if (Status == EFI_SUCCESS) {
+    Status = File->Flush (File);
+  }
+  File->Close (File);
+  return Status;
+}
+
 CHAR8 *
 FilesVolumeLabel (IN EFI_HANDLE Fs)
 {
