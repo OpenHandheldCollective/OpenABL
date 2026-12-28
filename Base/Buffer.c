@@ -108,12 +108,13 @@ BufferAppend (
   IN UINTN            Length
 )
 {
-  CONST UINT8 *Source = Data;
   if (!BufferReserve (Buffer, Length)) {
     return FALSE;
   }
-  for (UINTN Index = 0; Index < Length; Index++) {
-    Buffer->Data[Buffer->Len++] = Source[Index];
+  // Data can still be NULL when Length is 0.
+  if (Length) {
+    CopyMem (Buffer->Data + Buffer->Len, Data, Length);
+    Buffer->Len += Length;
   }
   return TRUE;
 }
@@ -192,8 +193,9 @@ BufferAppendZeros (
   if (!BufferReserve (Buffer, Length)) {
     return FALSE;
   }
-  for (UINTN Index = 0; Index < Length; Index++) {
-    Buffer->Data[Buffer->Len++] = 0;
+  if (Length) {
+    ZeroMem (Buffer->Data + Buffer->Len, Length);
+    Buffer->Len += Length;
   }
   return TRUE;
 }

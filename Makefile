@@ -48,7 +48,8 @@ SRCS := $(sort $(foreach d,$(DIRS),$(shell find $(d) -name '*.c')))
 # microui's object is shared; the program's are kept per set of DEFINES.
 OBJ := build/obj
 MICROUI_OBJ := $(OBJ)/microui/microui.o
-OWN_OBJS := $(patsubst %.c,$(OBJ)/$(VARIANT)/%.o,$(SRCS)) $(OBJ)/$(VARIANT)/assets.o
+OWN_OBJS := $(patsubst %.c,$(OBJ)/$(VARIANT)/%.o,$(SRCS)) $(OBJ)/$(VARIANT)/assets.o \
+	$(OBJ)/$(VARIANT)/edk2/CopyMem.o $(OBJ)/$(VARIANT)/edk2/SetMem.o
 
 # Includes are relative to the repository root ("Core/Gpt.h").
 BASE_FLAGS := -target aarch64-unknown-windows -ffreestanding -fno-stack-protector \
@@ -85,6 +86,11 @@ $(MICROUI_OBJ): $(MICROUI)/src/microui.c
 $(OBJ)/$(VARIANT)/%.o: %.c
 	@mkdir -p $(@D)
 	$(CC) $(OWN_FLAGS) -c $< -o $@
+
+# edk2's copy and fill loops, called by Rt/Rt.c.
+$(OBJ)/$(VARIANT)/edk2/%.o: $(EDK2)/MdePkg/Library/BaseMemoryLib/%.c
+	@mkdir -p $(@D)
+	$(CC) $(OWN_FLAGS) -w -c $< -o $@
 
 # The menu font: ASCII, a few symbols, and the letters the strings use.
 $(FONT): Scripts/mkfont.py Assets/Montserrat-Variable.ttf $(LANG_SRCS)
