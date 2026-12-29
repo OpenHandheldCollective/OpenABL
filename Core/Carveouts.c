@@ -253,6 +253,47 @@ STATIC CONST CARVEOUTS_REGION mQ7790[] = {
   {0xff800000, 0x00180000}, // llcc-lpi@ff800000
 };
 
+STATIC CONST CARVEOUTS_REGION mSm7635[] = {
+  {0x80000000, 0x00e00000}, // gunyah-hyp@80000000
+  {0x81800000, 0x00040000}, // xbl-sc@81800000
+  {0x81840000, 0x001c0000}, // cpucp-fw@81840000
+  {0x81a00000, 0x00040000}, // xbl-dtlog@81a00000
+  {0x81a40000, 0x001c0000}, // xbl-ramdump@81a40000
+  {0x81c00000, 0x00060000}, // aop-image@81c00000
+  {0x81c60000, 0x00020000}, // aop-cmd-db@81c60000
+  {0x81c80000, 0x00020000}, // aop-config@81c80000
+  {0x81ca0000, 0x00040000}, // tme-crash-dump@81ca0000
+  {0x81ce0000, 0x00004000}, // tme-log@81ce0000
+  {0x81ce4000, 0x00010000}, // uefi-log@81ce4000
+  {0x81cf4000, 0x00001000}, // chipinfo@81cf4000
+  {0x81cff000, 0x00001000}, // secdata-apss@81cff000
+  {0x81d00000, 0x00200000}, // smem@81d00000
+  {0x81f00000, 0x00020000}, // adsp-mhi@81f00000
+  {0x824a0000, 0x00100000}, // pvm-fw@824a0000
+  {0x825a0000, 0x00060000}, // hyp-mem-database@825a0000
+  {0x82600000, 0x00100000}, // global-sync@82600000
+  {0x82700000, 0x00100000}, // tz-stat@82700000
+  {0x82800000, 0x02000000}, // qdss-apps@82800000 (not no-map; as Q7790)
+  {0x8ac00000, 0x0e600000}, // mpss@8ac00000
+  {0x99200000, 0x00080000}, // q6-mpss-dtb@99200000
+  {0x99280000, 0x00080000}, // q6-adsp-dtb@99280000
+  {0x99300000, 0x02800000}, // adspslpi@99300000
+  {0x9bb00000, 0x01900000}, // wpss@9bb00000
+  {0x9d400000, 0x00700000}, // video@9d400000
+  {0x9db00000, 0x00f00000}, // cdsp@9db00000
+  {0x9ea00000, 0x00080000}, // q6-cdsp-dtb@9ea00000
+  {0x9ea80000, 0x00010000}, // ipa-fw@9ea80000
+  {0x9ea90000, 0x0000a000}, // ipa-gsi@9ea90000
+  {0x9ea9a000, 0x00002000}, // gpu-microcode@9ea9a000
+  {0x9eb00000, 0x00800000}, // camera@9eb00000
+  {0xa6400000, 0x00c00000}, // wlan-msa@a6400000
+  {0xe0600000, 0x00400000}, // cpusys-vm@e0600000
+  {0xe1f00000, 0x00600000}, // rmtfs@e1f00000 (FP6; milos.dtsi 0x280000)
+  {0xe8900000, 0x00500000}, // qtee@e8900000
+  {0xe8e00000, 0x00700000}, // tags@e8e00000
+  {0xe9500000, 0x01200000}, // trusted-apps@e9500000
+};
+
 STATIC CONST CARVEOUTS_REGION mSm6115[] = {
   {0x45700000, 0x00600000}, // memory@45700000
   {0x45e00000, 0x00140000}, // memory@45e00000
@@ -329,6 +370,7 @@ CONST CARVEOUTS_TABLE gCarveoutsSm8550 = TABLE (mSm8550);
 CONST CARVEOUTS_TABLE gCarveoutsSm8650 = TABLE (mSm8650);
 CONST CARVEOUTS_TABLE gCarveoutsSm8750 = TABLE (mSm8750);
 CONST CARVEOUTS_TABLE gCarveoutsQ7790  = TABLE (mQ7790);
+CONST CARVEOUTS_TABLE gCarveoutsSm7635 = TABLE (mSm7635);
 CONST CARVEOUTS_TABLE gCarveoutsSm6115 = TABLE (mSm6115);
 CONST CARVEOUTS_TABLE gCarveoutsSm6125 = TABLE (mSm6125);
 CONST CARVEOUTS_TABLE gCarveoutsSdm845 = TABLE (mSdm845);

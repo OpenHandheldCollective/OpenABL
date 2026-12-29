@@ -42,6 +42,10 @@ extern CONST CARVEOUTS_TABLE gCarveoutsSm8550;
 extern CONST CARVEOUTS_TABLE gCarveoutsSm8650;
 extern CONST CARVEOUTS_TABLE gCarveoutsSm8750;
 extern CONST CARVEOUTS_TABLE gCarveoutsQ7790;
+// Mainline milos.dtsi (SM7635), with the Fairphone (Gen. 6)'s larger rmtfs.
+// No vendor DTB was at hand, so regions only Android's tree reserves may be
+// missing.
+extern CONST CARVEOUTS_TABLE gCarveoutsSm7635;
 extern CONST CARVEOUTS_TABLE gCarveoutsSm6115;
 // Mainline sm6125.dtsi, except hyp-reserved and rmtfs, which come from
 // ROCKNIX's Retroid Pocket Duo Lite DTS.

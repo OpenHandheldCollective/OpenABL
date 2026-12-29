@@ -21,6 +21,7 @@
 // UsbHost: SM8250 and SM6115 have their own recipes. The rest have XBL's
 // host stack with the charger behind qcom,pmic_glink (GLINK); the G2 Gen 2
 // has the Cliffs XBL, with PmicGlinkDxe and the ADSP, DWC3 at 0xa600000.
+// SM7635 (milos) is the same: qcom,pmic-glink, DWC3 at 0xa600000.
 //
 // RuntimeGaps: SetVirtualAddressMap hangs on SDM845 (a runtime driver fails
 // an ASSERT) and SM6115. On SM6115 XBL's runtime code is in the ADSP
@@ -110,6 +111,15 @@ STATIC CONST SOC_INFO mSocs[] = {
     .UsbHost     = USB_HOST_BOARD_GLINK,
     .Sdcc        = SOC_SDCC_SM6450,
     .Chipset     = "sm6450",
+  },
+  {
+    .Id          = 636,
+    .Name        = "Snapdragon 7s Gen 3",
+    // Mainline calls it milos; its first patches used sm7635.
+    .Compatibles = {"qcom,milos", "qcom,sm7635"},
+    .Carveouts   = &gCarveoutsSm7635,
+    .UsbHost     = USB_HOST_BOARD_GLINK,
+    .Chipset     = "sm7635",
   },
   {
     .Id          = 639,
